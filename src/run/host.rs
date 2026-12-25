@@ -136,13 +136,14 @@ impl ModuleHost {
             program,
             socket: socket.to_owned(),
         };
-        let child =
-            start_bounded(self.starter.as_ref(), &spec, &self.limits).map_err(|refused| {
-                EnsureError::Unreachable(match refused {
-                    StartRefused::Busy => Why::ExecutableBusy,
-                    StartRefused::Failed(_) => Why::Start,
-                })
-            })?;
+        let unchanged = || self.installed().recheck_service(name).is_ok();
+        let child = start_bounded(self.starter.as_ref(), &spec, &self.limits, &unchanged).map_err(
+            |refused| match refused {
+                StartRefused::Changed => EnsureError::ServiceChanged,
+                StartRefused::Busy => EnsureError::Unreachable(Why::ExecutableBusy),
+                StartRefused::Failed(_) => EnsureError::Unreachable(Why::Start),
+            },
+        )?;
         self.children().insert(name.clone(), child);
         Ok(())
     }

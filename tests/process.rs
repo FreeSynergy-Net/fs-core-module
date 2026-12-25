@@ -52,6 +52,7 @@ fn p1_the_service_gets_only_the_named_environment() {
         &ProcessStarter::passing(["HOME", "FS_NOT_SET_ANYWHERE"]),
         &spec,
         &Limits::default(),
+        &|| true,
     )
     .unwrap();
     let env = wait_for(&dir.path().join("tasks.sock.env"));

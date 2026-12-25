@@ -17,12 +17,16 @@ use super::Limits;
 pub enum StartRefused {
     /// The program file stayed "text file busy" for the whole bound.
     Busy,
+    /// The program file is not the file that was listed (checked before EVERY try): nothing is started.
+    Changed,
     /// Another error: it is not tried again.
     Failed(io::ErrorKind),
 }
 
 /// Starts through `starter`, trying again ONLY when the program file is "text file busy" (an installer just wrote it): at most
-/// `limits.busy_tries` tries, `limits.busy_pause` apart, and never more than `limits.busy_cap` of waiting in all.
+/// `limits.busy_tries` tries, `limits.busy_pause` apart, and never more than `limits.busy_cap` of waiting in all. "Busy" means the file is
+/// open for writing right then, so `unchanged` (the check of the program file against the identity taken at listing) runs before EVERY
+/// try, the first included; a file that moved is [`StartRefused::Changed`] and is never started.
 ///
 /// # Errors
 /// [`StartRefused`].
@@ -30,10 +34,14 @@ pub fn start_bounded(
     starter: &dyn Starter,
     spec: &StartSpec,
     limits: &Limits,
+    unchanged: &dyn Fn() -> bool,
 ) -> Result<Box<dyn Child>, StartRefused> {
     let began = Instant::now();
     let mut tries = 0;
     loop {
+        if !unchanged() {
+            return Err(StartRefused::Changed);
+        }
         match starter.start(spec) {
             Ok(child) => return Ok(child),
             Err(e) if e.kind() == io::ErrorKind::ExecutableFileBusy => {

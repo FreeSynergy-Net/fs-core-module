@@ -8,8 +8,8 @@ mod support;
 
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use fs_core_module::installed::Installed;
@@ -19,6 +19,7 @@ use fs_core_module::run::{
 use support::{Behaviour, Stamper, listen, module, name, scratch};
 
 struct Flaky {
+    rewrite: Arc<Mutex<Option<std::path::PathBuf>>>,
     calls: Arc<AtomicU32>,
     busy_times: u32,
     other: Option<io::ErrorKind>,
@@ -41,6 +42,10 @@ impl Starter for Flaky {
             return Err(io::Error::from(kind));
         }
         if call <= self.busy_times {
+            if let Some(file) = self.rewrite.lock().unwrap().as_ref() {
+                // the installer is still writing the file: it is rewritten right while the start answers busy
+                std::fs::write(file, "#!/bin/sh\necho rewritten\n").unwrap();
+            }
             return Err(io::Error::from(io::ErrorKind::ExecutableFileBusy));
         }
         listen(&spec.socket, Behaviour::default());
@@ -87,6 +92,7 @@ fn b1_a_busy_start_is_tried_again_and_then_works() {
         calls: Arc::clone(&calls),
         busy_times: 2,
         other: None,
+        rewrite: Arc::default(),
     };
     let (host, _dir) = host(flaky, limits());
     assert_eq!(
@@ -104,6 +110,7 @@ fn b2_a_start_that_stays_busy_is_refused_after_the_cap() {
         calls: Arc::clone(&calls),
         busy_times: u32::MAX,
         other: None,
+        rewrite: Arc::default(),
     };
     let (host, _dir) = host(
         flaky,
@@ -132,6 +139,7 @@ fn b3_the_number_of_tries_is_bounded() {
         calls: Arc::clone(&calls),
         busy_times: u32::MAX,
         other: None,
+        rewrite: Arc::default(),
     };
     let (host, _dir) = host(
         flaky,
@@ -155,6 +163,7 @@ fn b4_another_error_is_not_tried_again() {
         calls: Arc::clone(&calls),
         busy_times: 0,
         other: Some(io::ErrorKind::PermissionDenied),
+        rewrite: Arc::default(),
     };
     let (host, _dir) = host(flaky, limits());
     assert_eq!(
@@ -169,4 +178,29 @@ fn b4_another_error_is_not_tried_again() {
 fn b5_the_default_cap_is_below_the_cold_wait() {
     let defaults = Limits::default();
     assert!(defaults.busy_cap < defaults.cold_wait);
+}
+
+/// B-6: busy once while the service file is rewritten: the file is checked again before the next try, the answer is `ServiceChanged`, and
+/// the starter is never called again after the busy answer.
+#[test]
+fn b6_a_service_file_that_changes_while_busy_is_never_started() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let rewrite = Arc::new(Mutex::new(None));
+    let flaky = Flaky {
+        calls: Arc::clone(&calls),
+        busy_times: 1,
+        other: None,
+        rewrite: Arc::clone(&rewrite),
+    };
+    let (host, dir) = host(flaky, limits());
+    *rewrite.lock().unwrap() = Some(dir.path().join("install/tasks/service"));
+    assert_eq!(
+        host.ensure_running(&name("tasks"), &Stamper).err(),
+        Some(EnsureError::ServiceChanged)
+    );
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "the starter was called again after the busy answer"
+    );
 }

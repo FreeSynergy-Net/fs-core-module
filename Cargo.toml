@@ -1,0 +1,21 @@
+[package]
+name = "fs-core-module"
+description = "The module host: finds, starts, stops and updates the installed modules; the update hook lives here"
+version = "0.1.0"
+authors = ["FreeSynergy <support@freesynergy.net>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/FreeSynergy-Net/fs-core-module"
+publish = ["freesynergy"]
+
+[dependencies]
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+missing_docs = "deny"

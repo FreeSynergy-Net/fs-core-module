@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::shared::ModuleName;
+use fs_core_value::ModuleName;
 
 /// What a start needs: which module, which program, and the one socket the service must listen on.
 #[derive(Clone, Debug, PartialEq, Eq)]

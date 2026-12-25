@@ -9,5 +9,4 @@
 pub mod installed;
 #[cfg(unix)]
 pub mod run;
-pub mod shared;
 pub mod update;

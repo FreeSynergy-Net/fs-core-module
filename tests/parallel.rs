@@ -17,6 +17,7 @@ use fs_core_module::installed::Installed;
 use fs_core_module::run::{
     Child, EnsureError, Levels, Limits, ModuleHost, StartSpec, Starter, Stopped, Why,
 };
+use fs_core_value::CheckedName as _;
 use support::{Behaviour, FakeStarter, Seen, Stamper, Start, listen, module, name, scratch};
 
 const COLD: Duration = Duration::from_millis(400);

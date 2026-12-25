@@ -9,7 +9,7 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
 use super::{SOCKET_FOLDER, Why};
-use crate::shared::ModuleName;
+use fs_core_value::ModuleName;
 
 /// The longest socket path that fits `sun_path` on every Unix we build for.
 const MAX_SOCKET_PATH: usize = 100;

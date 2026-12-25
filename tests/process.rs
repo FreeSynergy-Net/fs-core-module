@@ -47,9 +47,18 @@ fn p1_the_service_gets_only_the_named_environment() {
         program: script(dir.path()),
         socket: socket.clone(),
     };
-    let mut child = ProcessStarter::passing(["HOME", "FS_NOT_SET_ANYWHERE"])
-        .start(&spec)
-        .unwrap();
+    // a script just written can be "text file busy" while a parallel test forks and still holds the write handle: try again a few times
+    let starter = ProcessStarter::passing(["HOME", "FS_NOT_SET_ANYWHERE"]);
+    let mut tries = 0;
+    let mut child = loop {
+        match starter.start(&spec) {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 40 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            other => break other.unwrap(),
+        }
+    };
     let env = wait_for(&dir.path().join("tasks.sock.env"));
     let arg = wait_for(&dir.path().join("tasks.sock.arg"));
     assert_eq!(arg.trim(), "--socket");

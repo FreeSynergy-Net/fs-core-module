@@ -18,12 +18,12 @@ use std::time::Duration;
 use capnp::message::Builder;
 use fs_core_connector::frame::FrameError;
 use fs_core_connector::{
-    Accepted, Answer, Audit, Checker, ConnectionFacts, Handler, RealPeers, accept, serve,
+    Accepted, Answer, Audit, Checker, ConnectionFacts, Handler, RealPeers, Signed, accept, serve,
 };
 use fs_core_contract::module_capnp::module::hello_results;
 use fs_core_contract::{Answer as Wire, Word, encode_answer, split_call};
 use fs_core_module::run::{Child, Held, Image, Mint, StartSpec, Starter};
-use fs_core_module::shared::{ModuleName, Signed};
+use fs_core_value::{CheckedName as _, ModuleName};
 
 pub fn name(text: &str) -> ModuleName {
     ModuleName::parse(text).unwrap()

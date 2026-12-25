@@ -12,7 +12,7 @@ use std::sync::PoisonError;
 use super::socket::SocketDir;
 use super::{Image, ModuleHost, StopError, Stopped};
 use crate::installed::InstalledModule;
-use crate::shared::ModuleName;
+use fs_core_value::ModuleName;
 
 const DELETED: &str = " (deleted)";
 

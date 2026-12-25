@@ -12,8 +12,8 @@ use fs_core_registry::{Keyed, LogEntry, Refused, Registry, WriteRule};
 
 use super::scan::scan;
 use super::trusted::{Cause, FileIdentity, Folder};
-use crate::shared::ModuleName;
 use crate::update::ModuleFact;
+use fs_core_value::{CheckedName as _, ModuleName};
 
 /// The actor the module host writes its list under; the write rule of the list lets only this one write.
 pub const OPEN_ACTOR: &str = "module-host";

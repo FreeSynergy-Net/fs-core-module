@@ -3,7 +3,7 @@
 //! Pattern: Reader - every call opens the folder again through the trusted open and parses the file strictly; nothing is cached, so a
 //! replaced package is seen at once.
 
-use crate::shared::ModuleName;
+use fs_core_value::{CheckedName as _, ModuleName};
 
 use super::list::Installed;
 use super::package::{DeclaredForm, MAX_FILE, PackageRefusal, read_forms};

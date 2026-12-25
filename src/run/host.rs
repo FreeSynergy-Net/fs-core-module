@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard};
 use std::time::{Duration, Instant};
 
-use crate::shared::ModuleName;
+use fs_core_value::ModuleName;
 
 use super::hello::{Attempt, hello};
 use super::socket::SocketDir;

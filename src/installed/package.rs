@@ -3,7 +3,7 @@
 //! Pattern: Value Object with a strict Reader - text in, checked values out; an unknown key, a wrong type, a bad name or a breached bound is
 //! a refusal with one stable word, never a half result.
 
-use crate::shared::ModuleName;
+use fs_core_value::{CheckedName as _, ModuleName};
 
 /// The longest package file this host reads, in bytes.
 pub const MAX_FILE: u64 = 64 * 1024;

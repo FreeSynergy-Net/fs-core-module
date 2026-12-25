@@ -16,6 +16,8 @@ fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
 # The OS facts: the peer of a socket, the check of a private folder.
 fs-core-os = { version = "0.1.0", registry = "freesynergy" }
+# The pure values: `ModuleName` and its checked-name rule.
+fs-core-value = { version = "0.1.0", registry = "freesynergy" }
 # The registry pattern the installed list is built on: revision, entry log, write rule, live view.
 fs-core-registry = { version = "0.1.0", registry = "freesynergy" }
 # The hello message of the module contract.

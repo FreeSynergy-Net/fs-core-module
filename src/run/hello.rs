@@ -6,12 +6,11 @@
 
 use std::os::unix::net::UnixStream;
 
-use crate::shared::ModuleName;
-use crate::shared::Signed;
 use capnp::message::{Builder, ReaderOptions};
-use fs_core_connector::{CallError, Client};
+use fs_core_connector::{CallError, Client, Signed};
 use fs_core_contract::module_capnp::module::{hello_params, hello_results};
 use fs_core_contract::{Answer, LEVEL, Word, encode_call, split_answer};
+use fs_core_value::ModuleName;
 
 use super::EnsureError;
 

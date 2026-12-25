@@ -1,17 +1,22 @@
-//! The installed list itself: the registry of the modules in the install folder and its live view.
+//! The installed list itself: the `Registry` of the modules in the install folder and its live view, both from `fs-core-registry`.
 //!
-//! Pattern: Registry + Observer (see the module doc). The host is the only writer of the list: it re-reads the folder (`refresh`).
-//! Readers hold [`Installed::view`].
+//! Pattern: Registry + Observer (see the module doc). The host is the only writer of the list: it re-reads the folder (`refresh`) and writes
+//! under the one actor [`OPEN_ACTOR`], which the write rule of the list names. Readers hold [`Installed::view`]. This is the ONE file of the
+//! crate that names the registry crate.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::installed_list::{Keyed, List, LogEntry, View};
-use crate::shared::ModuleName;
+use fs_core_registry::live::{Applied, LiveView, Owner, Position, Revision, Update};
+use fs_core_registry::{Keyed, LogEntry, Registry, WriteRule};
 
 use super::scan::scan;
-use super::trusted::Cause;
+use super::trusted::{Cause, FileIdentity, Folder};
+use crate::shared::ModuleName;
 use crate::update::ModuleFact;
+
+/// The actor the module host writes its list under; the write rule of the list lets only this one write.
+pub const OPEN_ACTOR: &str = "module-host";
 
 /// One installed module.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +27,8 @@ pub struct InstalledModule {
     pub version: String,
     /// The program file of its service.
     pub service: PathBuf,
+    /// Which file the program file was when the folder was read; compared again right before a start.
+    pub identity: FileIdentity,
     /// The file of the forms it declares; `None` when it declares none.
     pub forms_file: Option<PathBuf>,
 }
@@ -60,13 +67,24 @@ pub enum OpenRefused {
     Folder(Cause),
 }
 
+/// The program file of a module is not the file that was listed (replaced, or gone): read the folder again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServiceChanged {
+    /// No module of this name is listed.
+    NotListed,
+    /// The file fails its checks now.
+    Folder(Cause),
+    /// The file is another file than the listed one.
+    Replaced,
+}
+
 /// The installed modules.
 pub struct Installed {
     root: PathBuf,
-    list: List<InstalledModule>,
-    view: Arc<View<InstalledModule>>,
+    list: Registry<InstalledModule>,
+    view: Arc<LiveView<Vec<InstalledModule>>>,
+    position: u64,
     skipped: Vec<Skipped>,
-    published: bool,
 }
 
 impl Installed {
@@ -80,10 +98,10 @@ impl Installed {
         }
         let mut me = Self {
             root: root.to_owned(),
-            list: List::new(),
-            view: Arc::new(View::new()),
+            list: Registry::new().with_rule(WriteRule::only([OPEN_ACTOR])),
+            view: Arc::new(LiveView::new(Owner::new(OPEN_ACTOR), None)),
+            position: 0,
             skipped: Vec::new(),
-            published: false,
         };
         me.refresh(now_ms).map_err(OpenRefused::Folder)?;
         Ok(me)
@@ -105,33 +123,50 @@ impl Installed {
             .collect();
         let mut changes = 0;
         for key in gone {
-            self.list.remove(&key, now_ms);
+            let _ = self.list.remove_as(OPEN_ACTOR, &key, now_ms);
             changes += 1;
         }
         for module in found {
             if self.list.get(module.name.as_str()) == Some(&module) {
                 continue;
             }
-            self.list.remove(module.name.as_str(), now_ms);
-            self.list.register(module, now_ms);
+            let _ = self
+                .list
+                .remove_as(OPEN_ACTOR, module.name.as_str(), now_ms);
+            let _ = self.list.register_as(OPEN_ACTOR, Box::new(module), now_ms);
             changes += 1;
         }
-        // the first read always publishes, so a reader sees the list even when it is empty
-        if changes > 0 || !self.published {
-            self.publish();
+        if changes > 0 || self.position == 0 {
+            self.publish(now_ms);
         }
         Ok(changes)
     }
 
-    fn publish(&mut self) {
-        self.published = true;
-        self.view
-            .publish(self.list.revision(), self.list.iter().cloned().collect());
+    fn publish(&mut self, now_ms: u64) {
+        let value: Vec<InstalledModule> = self.list.iter().cloned().collect();
+        let revision = Revision(self.list.revision());
+        self.position += 1;
+        let position = Position(self.position);
+        let update = if self.position == 1 {
+            Update::Snapshot {
+                position,
+                revision,
+                value,
+            }
+        } else {
+            Update::Change {
+                position,
+                revision,
+                value,
+            }
+        };
+        let applied = self.view.apply(&Owner::new(OPEN_ACTOR), update, now_ms);
+        debug_assert_eq!(applied, Applied::Accepted);
     }
 
     /// The live view of the list: readers hold this, never a copy.
     #[must_use]
-    pub fn view(&self) -> Arc<View<InstalledModule>> {
+    pub fn view(&self) -> Arc<LiveView<Vec<InstalledModule>>> {
         Arc::clone(&self.view)
     }
 
@@ -173,5 +208,23 @@ impl Installed {
     #[must_use]
     pub fn facts(&self) -> Vec<ModuleFact> {
         self.list().map(ModuleFact::from).collect()
+    }
+
+    /// Opens the program file of `name` once, without following a link, and compares it with the file that was listed; right before a start.
+    ///
+    /// # Errors
+    /// [`ServiceChanged`].
+    pub fn recheck_service(&self, name: &ModuleName) -> Result<(), ServiceChanged> {
+        let listed = self.get(name).ok_or(ServiceChanged::NotListed)?;
+        let root = Folder::open_root(&self.root).map_err(ServiceChanged::Folder)?;
+        let folder = root.sub(name.as_str()).map_err(ServiceChanged::Folder)?;
+        let now = folder
+            .program(super::scan::SERVICE)
+            .map_err(ServiceChanged::Folder)?;
+        if now == listed.identity {
+            Ok(())
+        } else {
+            Err(ServiceChanged::Replaced)
+        }
     }
 }

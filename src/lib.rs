@@ -7,7 +7,6 @@
 
 #[cfg(unix)]
 pub mod installed;
-pub mod installed_list;
 #[cfg(unix)]
 pub mod run;
 pub mod shared;

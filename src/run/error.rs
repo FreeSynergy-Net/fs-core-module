@@ -24,6 +24,8 @@ pub enum EnsureError {
     NotInstalled,
     /// The service cannot be reached.
     Unreachable(Why),
+    /// The program file is not the file that was listed (replaced, or gone): the list must be read again.
+    ServiceChanged,
     /// The module speaks a level below the minimum of this host.
     VersionTooOld {
         /// The level the module said.
@@ -52,6 +54,7 @@ impl EnsureError {
     pub const fn word(self) -> &'static str {
         match self {
             Self::NotInstalled => "module-not-installed",
+            Self::ServiceChanged => "module-service-changed",
             Self::Unreachable(_) => "module-unreachable",
             Self::VersionTooOld { .. } => "module-version-too-old",
             Self::VersionTooNew { .. } => "module-version-too-new",
@@ -75,8 +78,16 @@ pub enum Stopped {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StopError {
+    /// The runtime folder or the socket folder is not usable (not absolute, not private).
+    Socket,
+    /// Something answers behind the socket, but no module of this name is installed to compare it with.
+    NotInstalled,
     /// The process behind the socket could not be measured, or it runs as another user.
     Peer,
+    /// The process behind the socket is gone or is not the process that was measured first (a reused process id): nothing was signalled.
+    Changed,
+    /// The process behind the socket does not run the installed service file of the module: nothing was signalled.
+    NotTheService,
     /// The end signal could not be sent (the system says what).
     End(ErrorKind),
 }

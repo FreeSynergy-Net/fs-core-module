@@ -47,6 +47,39 @@ impl Cause {
     }
 }
 
+/// Which file a program file is: device, inode, size and change time. Taken at listing and compared again right before a start, so a
+/// file replaced in between (also by a package manager) is seen and refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileIdentity {
+    /// The device.
+    pub device: u64,
+    /// The inode.
+    pub inode: u64,
+    /// The size in bytes.
+    pub size: u64,
+    /// The time of the last change: seconds and nanoseconds.
+    pub changed: (i64, i64),
+}
+
+impl FileIdentity {
+    pub(crate) fn of(meta: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt as _;
+        Self {
+            device: meta.dev(),
+            inode: meta.ino(),
+            size: meta.size(),
+            changed: (meta.ctime(), meta.ctime_nsec()),
+        }
+    }
+
+    /// Whether `meta` is the same file (device and inode only: the process behind `/proc/<pid>/exe` has no change time of its own).
+    #[must_use]
+    pub fn same_file(&self, meta: &std::fs::Metadata) -> bool {
+        use std::os::unix::fs::MetadataExt as _;
+        self.device == meta.dev() && self.inode == meta.ino()
+    }
+}
+
 /// An open folder that passed the checks: a folder of this user that no one else can write.
 pub(crate) struct Folder {
     handle: OwnedFd,
@@ -146,14 +179,15 @@ impl Folder {
         Ok(bytes)
     }
 
-    /// Whether `name` is a program file this host may start: a plain file with the checks of [`Folder::read`] and an execute bit for its owner.
-    pub(crate) fn program(&self, name: &str) -> Result<(), Cause> {
+    /// The identity of `name` when it is a program file this host may start: a plain file with the checks of [`Folder::read`] and an execute
+    /// bit for its owner.
+    pub(crate) fn program(&self, name: &str) -> Result<FileIdentity, Cause> {
         use std::os::unix::fs::MetadataExt as _;
         let (_, meta) = self.file(name)?;
         if meta.mode() & 0o100 == 0 {
             return Err(Cause::NotExecutable);
         }
-        Ok(())
+        Ok(FileIdentity::of(&meta))
     }
 
     /// Whether a file of this name exists as anything (a link counts: it is then refused on the read, never skipped).

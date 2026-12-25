@@ -30,7 +30,16 @@ pub trait Child: Send {
     fn end(&mut self, grace: Duration);
 }
 
-/// Starts services and ends a process by its id.
+/// A process this host holds by a handle that cannot name another process later (a pidfd): signalling it can never hit a reused process id.
+pub trait Held {
+    /// Asks the held process to end.
+    ///
+    /// # Errors
+    /// The system's error when the signal cannot be sent (the process is gone, for one).
+    fn end(&self) -> io::Result<()>;
+}
+
+/// Starts services and holds a running process by its id.
 pub trait Starter: Send + Sync {
     /// Starts the service of `spec`; it does not wait for it to listen.
     ///
@@ -38,16 +47,55 @@ pub trait Starter: Send + Sync {
     /// The system's error when the process cannot be started.
     fn start(&self, spec: &StartSpec) -> io::Result<Box<dyn Child>>;
 
-    /// Asks the process `pid` to end (a service this host did not start itself, found behind its socket).
+    /// Takes hold of the process `pid` (a service this host did not start itself, found behind its socket). The caller then checks that it
+    /// is still the process it measured, and only then ends it through the handle.
     ///
     /// # Errors
-    /// The system's error when the signal cannot be sent.
-    fn end_process(&self, pid: u32) -> io::Result<()>;
+    /// The system's error when the process is gone, or when this system has no such handle (only Linux has one: elsewhere `Unsupported`).
+    fn hold(&self, pid: u32) -> io::Result<Box<dyn Held>>;
 }
 
-/// The real start: a child process with no input and no output of its own.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ProcessStarter;
+/// The names of the environment variables a started service gets; the rest of the environment is not passed. Data: the owner of the host
+/// may change the list (a home folder is added only for a module that needs it).
+pub const DEFAULT_ENV: [&str; 3] = ["XDG_RUNTIME_DIR", "LANG", "LANGUAGE"];
+
+/// The real start: a child process with no input and no output of its own and only the named environment variables.
+#[derive(Clone, Debug)]
+pub struct ProcessStarter {
+    env: Vec<String>,
+}
+
+impl ProcessStarter {
+    /// A starter that passes exactly the variables of `names` (those that are set).
+    #[must_use]
+    pub fn passing(names: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self {
+            env: names.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl Default for ProcessStarter {
+    fn default() -> Self {
+        Self::passing(DEFAULT_ENV)
+    }
+}
+
+struct Pidfd(std::os::fd::OwnedFd);
+
+impl Held for Pidfd {
+    #[cfg(target_os = "linux")]
+    fn end(&self) -> io::Result<()> {
+        rustix::process::pidfd_send_signal(&self.0, rustix::process::Signal::TERM)
+            .map_err(io::Error::from)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn end(&self) -> io::Result<()> {
+        let _ = &self.0;
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
+}
 
 struct Process(std::process::Child);
 
@@ -82,7 +130,14 @@ impl Child for Process {
 
 impl Starter for ProcessStarter {
     fn start(&self, spec: &StartSpec) -> io::Result<Box<dyn Child>> {
-        let child = Command::new(&spec.program)
+        let mut command = Command::new(&spec.program);
+        command.env_clear();
+        for name in &self.env {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
+        let child = command
             .arg("--socket")
             .arg(&spec.socket)
             .stdin(Stdio::null())
@@ -92,7 +147,19 @@ impl Starter for ProcessStarter {
         Ok(Box::new(Process(child)))
     }
 
-    fn end_process(&self, pid: u32) -> io::Result<()> {
-        terminate(pid)
+    #[cfg(target_os = "linux")]
+    fn hold(&self, pid: u32) -> io::Result<Box<dyn Held>> {
+        let pid = i32::try_from(pid)
+            .ok()
+            .and_then(rustix::process::Pid::from_raw)
+            .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let fd = rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty())
+            .map_err(io::Error::from)?;
+        Ok(Box::new(Pidfd(fd)))
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn hold(&self, _pid: u32) -> io::Result<Box<dyn Held>> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
     }
 }

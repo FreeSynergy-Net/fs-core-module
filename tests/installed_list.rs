@@ -9,8 +9,9 @@ mod support;
 use std::path::Path;
 
 use fs_core_module::installed::{Cause, FormsRefusal, Installed, PackageRefusal};
-use fs_core_module::installed_list::Action;
 use fs_core_module::update::ModuleFact;
+use fs_core_registry::Action;
+use fs_core_registry::live::ViewEventKind;
 use support::{module, name, scratch};
 
 fn open(root: &Path) -> Installed {
@@ -26,15 +27,15 @@ fn i9_the_list_is_a_registry_list_with_a_live_view() {
     let mut installed = open(dir.path());
     let view = installed.view();
     let events = view.subscribe();
-    let first = view.read();
+    let first = view.read(1).unwrap();
     assert_eq!(first.value.len(), 1);
     assert_eq!(installed.revision(), 1);
     assert_eq!(installed.refresh(2), Ok(0), "nothing changed");
     assert!(events.try_recv().is_err());
     module(dir.path(), "notes", "0.1.0", None);
     assert_eq!(installed.refresh(3), Ok(1));
-    assert_eq!(events.try_recv().unwrap().0, 2);
-    let second = view.read();
+    assert_eq!(events.try_recv().unwrap().kind, ViewEventKind::Changed);
+    let second = view.read(3).unwrap();
     assert_eq!(second.value.len(), 2);
     assert_eq!(
         first.value.len(),
@@ -49,8 +50,8 @@ fn i9_the_list_is_a_registry_list_with_a_live_view() {
     assert_eq!(
         log,
         [
-            (Action::Registered, "tasks".to_owned(), 1),
-            (Action::Registered, "notes".to_owned(), 3),
+            (Action::Registered, "tasks".to_owned(), Some(1)),
+            (Action::Registered, "notes".to_owned(), Some(3)),
         ]
     );
 }

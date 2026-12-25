@@ -12,8 +12,10 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use fs_core_module::installed::Installed;
-use fs_core_module::run::{EnsureError, Levels, Limits, ModuleHost, SOCKET_FOLDER, Stopped, Why};
-use support::rig::{limits, listens, rig, rig_with, starts};
+use fs_core_module::run::{
+    EnsureError, Levels, Limits, ModuleHost, SOCKET_FOLDER, StopError, Stopped, Why,
+};
+use support::rig::{limits, listens, rig, rig_custom, rig_with, starts};
 use support::{Behaviour, FakeStarter, Stamper, Start, listen, name};
 
 /// R-1: a service that is not running is started once and answers `hello`; the client is the connector's, with the id of its connection.
@@ -170,6 +172,7 @@ fn r14_the_socket_folder_must_be_private_and_fit() {
     let far = ModuleHost::new(
         Installed::open(&rig.dir.path().join("install"), 0).unwrap(),
         Box::new(FakeStarter {
+            hold_fails: false,
             how: Start::Silent,
             seen: Arc::clone(&rig.seen),
         }),
@@ -187,18 +190,73 @@ fn r15_stop_ends_what_the_host_started() {
     rig.host.ensure_running(&name("tasks"), &Stamper).unwrap();
     assert_eq!(rig.host.stop(&name("tasks")), Ok(Stopped::Ended));
     assert_eq!(rig.seen.ended_children.load(Ordering::SeqCst), 1);
-    // the fake service thread still listens (it is a thread, not a process), so a second stop meets it by its socket
-    assert_eq!(rig.host.stop(&name("tasks")), Ok(Stopped::Ended));
+    // the fake service thread still listens (it is a thread of this test, not the installed program), so a second stop meets it by its
+    // socket and refuses it: it is not the installed service
+    assert_eq!(rig.host.stop(&name("tasks")), Err(StopError::NotTheService));
 }
 
-/// R-16: a service found behind the socket (not started by this host) is ended by the process id the kernel measured on the socket;
-/// with nothing behind the socket there is nothing to end.
+/// R-16: a service found behind the socket (not started by this host) is held by a handle, measured again, compared with the installed
+/// service file, and only then ended; with nothing behind the socket there is nothing to end.
 #[test]
 fn r16_stop_ends_a_service_found_behind_the_socket() {
-    let mut rig = rig(Start::Fails);
+    let mut rig = rig_custom(Start::Fails, limits(), true, false);
     assert_eq!(rig.host.stop(&name("tasks")), Ok(Stopped::NotRunning));
     let socket = rig.host.socket_of(&name("tasks")).unwrap();
     listen(&socket, Behaviour::default());
     assert_eq!(rig.host.stop(&name("tasks")), Ok(Stopped::Ended));
+    assert_eq!(*rig.seen.held_pids.lock().unwrap(), [std::process::id()]);
     assert_eq!(*rig.seen.ended_pids.lock().unwrap(), [std::process::id()]);
+}
+
+/// R-19: a process behind the socket that does not run the installed service file is NOT signalled (it is held, then refused).
+#[test]
+fn r19_a_process_that_is_not_the_service_is_not_signalled() {
+    let mut rig = rig(Start::Fails);
+    let socket = rig.host.socket_of(&name("tasks")).unwrap();
+    listen(&socket, Behaviour::default());
+    assert_eq!(rig.host.stop(&name("tasks")), Err(StopError::NotTheService));
+    assert!(rig.seen.ended_pids.lock().unwrap().is_empty());
+}
+
+/// R-20: a process that cannot be held (gone, or a reused id that no handle can be opened for) is refused as changed; nothing is signalled.
+#[test]
+fn r20_a_process_that_cannot_be_held_is_not_signalled() {
+    let mut rig = rig_custom(Start::Fails, limits(), true, true);
+    let socket = rig.host.socket_of(&name("tasks")).unwrap();
+    listen(&socket, Behaviour::default());
+    assert_eq!(rig.host.stop(&name("tasks")), Err(StopError::Changed));
+    assert!(rig.seen.ended_pids.lock().unwrap().is_empty());
+}
+
+/// R-21: something behind the socket of a module that is not installed is refused (nothing to compare it with).
+#[test]
+fn r21_a_socket_of_a_module_that_is_not_installed_is_refused() {
+    let mut rig = rig(Start::Fails);
+    let socket = rig.host.socket_of(&name("tasks")).unwrap();
+    std::fs::rename(&socket, socket.with_file_name("other.sock")).ok();
+    listen(&socket.with_file_name("other.sock"), Behaviour::default());
+    assert_eq!(rig.host.stop(&name("other")), Err(StopError::NotInstalled));
+}
+
+/// R-22: `stop` runs the same private-folder check as `socket_of`: a socket folder others can enter is refused, nothing is connected to.
+#[test]
+fn r22_stop_checks_the_private_folder() {
+    let mut rig = rig(Start::Fails);
+    let folder = rig.dir.path().join("run").join(SOCKET_FOLDER);
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(rig.host.stop(&name("tasks")), Err(StopError::Socket));
+}
+
+/// R-23: the program file is compared with the listed one right before a start: a replaced file is refused, nothing is started.
+#[test]
+fn r23_a_replaced_service_file_is_refused_before_the_start() {
+    let mut rig = rig(listens(Duration::ZERO));
+    let service = rig.dir.path().join("install/tasks/service");
+    std::fs::write(&service, "#!/bin/sh\necho changed\n").unwrap();
+    assert_eq!(
+        rig.host.ensure_running(&name("tasks"), &Stamper).err(),
+        Some(EnsureError::ServiceChanged)
+    );
+    assert_eq!(starts(&rig), 0);
 }

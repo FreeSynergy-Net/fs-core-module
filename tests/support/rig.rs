@@ -29,15 +29,26 @@ pub fn limits() -> Limits {
 }
 
 pub fn rig_with(how: Start, limits: Limits) -> Rig {
+    rig_custom(how, limits, false, false)
+}
+
+/// A rig whose `tasks` program file is the file of this test binary (a hard link), so the process behind a fake service in this process
+/// "runs the installed service" (`as_test_binary`), and whose starter can fail to hold a process (`hold_fails`).
+pub fn rig_custom(how: Start, limits: Limits, as_test_binary: bool, hold_fails: bool) -> Rig {
     let dir = scratch();
     let install = dir.path().join("install");
     std::fs::create_dir(&install).unwrap();
-    module(&install, "tasks", "1.0.0", None);
+    let home = module(&install, "tasks", "1.0.0", None);
+    if as_test_binary {
+        std::fs::remove_file(home.join("service")).unwrap();
+        std::fs::hard_link(std::env::current_exe().unwrap(), home.join("service")).unwrap();
+    }
     let runtime = dir.path().join("run");
     std::fs::create_dir(&runtime).unwrap();
     std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700)).unwrap();
     let seen = Arc::new(Seen::default());
     let starter: Box<dyn Starter> = Box::new(FakeStarter {
+        hold_fails,
         how,
         seen: Arc::clone(&seen),
     });

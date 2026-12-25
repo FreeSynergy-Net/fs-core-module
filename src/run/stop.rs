@@ -1,11 +1,34 @@
 //! Ending a service: the one this host started, or the one found behind the socket.
 //!
-//! Pattern: Command - `stop` is one word of the host; what runs behind it is told to end (never forced first), and only a process whose
-//! socket this person owns and that runs as this person is ever signalled.
+//! Pattern: Command + Guard - `stop` is one word of the host; what runs behind it is told to end (never forced first). A service found
+//! behind the socket is signalled only when (1) the socket folder is the private one, opened as a handle, (2) the peer runs as this user,
+//! (3) the process is held by a pidfd BEFORE it is measured a second time and the two measurements are equal (a reused process id has
+//! another start time), and (4) its program is the installed service file of the module.
 
+use std::os::unix::net::UnixStream;
+
+use super::socket::SocketDir;
+use super::{ModuleHost, StopError, Stopped};
+use crate::installed::InstalledModule;
 use crate::shared::ModuleName;
 
-use super::{ModuleHost, StopError, Stopped};
+const DELETED: &str = " (deleted)";
+
+/// Whether the process `pid` runs the program file of `module`: the same file, or (a file replaced by a package manager after the
+/// start) the path of the installed service.
+fn runs(pid: u32, module: &InstalledModule) -> bool {
+    let exe = format!("/proc/{pid}/exe");
+    if std::fs::metadata(&exe).is_ok_and(|m| module.identity.same_file(&m)) {
+        return true;
+    }
+    let Ok(target) = std::fs::read_link(&exe) else {
+        return false;
+    };
+    let target = target.to_string_lossy();
+    let target = target.strip_suffix(DELETED).unwrap_or(&target);
+    std::fs::canonicalize(&module.service)
+        .is_ok_and(|service| service.as_os_str().to_string_lossy() == target)
+}
 
 impl ModuleHost {
     /// Ends a service that `ensure_running` started and found not usable.
@@ -16,27 +39,40 @@ impl ModuleHost {
     }
 
     /// Ends the service of `name`. A service this host started is ended through its handle (end signal, after the grace time the kill).
-    /// One that is found behind the socket (started before, or by an earlier run of the host) is ended by the process id the kernel
-    /// measured on the socket, when it runs as the same user.
+    /// One that is found behind the socket (started before, or by an earlier run of the host) is ended through a pidfd after the checks
+    /// named in the module doc.
     ///
     /// # Errors
-    /// [`StopError`]: the process behind the socket cannot be measured or is another user's; the end signal cannot be sent.
+    /// [`StopError`]; nothing was signalled then.
     pub fn stop(&mut self, name: &ModuleName) -> Result<Stopped, StopError> {
         if let Some(mut child) = self.children.remove(name) {
             child.end(self.limits.end_grace);
             return Ok(Stopped::Ended);
         }
-        let socket = self.socket_folder().join(format!("{name}.sock"));
-        let Ok(stream) = std::os::unix::net::UnixStream::connect(&socket) else {
+        let Some(dir) = SocketDir::open(&self.runtime, false).map_err(|_| StopError::Socket)?
+        else {
             return Ok(Stopped::NotRunning);
         };
-        let peer = fs_core_os::peer_facts(&stream).map_err(|_| StopError::Peer)?;
-        if !fs_core_os::same_user(&peer) {
+        let Ok(stream) = UnixStream::connect(dir.through_handle(name)) else {
+            return Ok(Stopped::NotRunning);
+        };
+        let first = fs_core_os::peer_facts(&stream).map_err(|_| StopError::Peer)?;
+        if !fs_core_os::same_user(&first) {
             return Err(StopError::Peer);
         }
-        self.starter
-            .end_process(peer.pid)
-            .map_err(|e| StopError::End(e.kind()))?;
+        let module = self.installed.get(name).ok_or(StopError::NotInstalled)?;
+        let held = self
+            .starter
+            .hold(first.pid)
+            .map_err(|_| StopError::Changed)?;
+        let second = fs_core_os::peer_facts(&stream).map_err(|_| StopError::Changed)?;
+        if second != first {
+            return Err(StopError::Changed);
+        }
+        if !runs(first.pid, module) {
+            return Err(StopError::NotTheService);
+        }
+        held.end().map_err(|e| StopError::End(e.kind()))?;
         Ok(Stopped::Ended)
     }
 }

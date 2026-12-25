@@ -222,6 +222,7 @@ dependencies = [
  "fs-core-connector",
  "fs-core-contract",
  "fs-core-os",
+ "fs-core-registry",
  "libc",
  "rustix",
  "tempfile",
@@ -235,6 +236,10 @@ dependencies = [
  "fs-kernel-types",
  "rustix",
 ]
+
+[[package]]
+name = "fs-core-registry"
+version = "0.1.0"
 
 [[package]]
 name = "fs-kernel-types"

@@ -4,7 +4,6 @@
 //! nobody listens, wait with growing pauses until `hello` is answered or the cold wait bound is over.
 
 use std::collections::HashMap;
-use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -12,14 +11,12 @@ use std::time::{Duration, Instant};
 use crate::shared::ModuleName;
 
 use super::hello::{Attempt, hello};
+use super::socket::SocketDir;
 use super::{Child, Connected, EnsureError, Levels, Limits, Mint, StartSpec, Starter, Why};
 use crate::installed::Installed;
 
 /// The folder inside the runtime folder that holds the sockets of the services. It must be a private folder of this person.
 pub const SOCKET_FOLDER: &str = "fs-modules";
-
-/// The longest socket path that fits `sun_path` on every Unix we build for.
-const MAX_SOCKET_PATH: usize = 100;
 
 /// The module host.
 pub struct ModuleHost {
@@ -62,28 +59,15 @@ impl ModuleHost {
         &mut self.installed
     }
 
-    /// The socket of a module: one path in the private socket folder; the folder is made (mode 0700) when it is missing.
+    /// The socket of a module: one path in the private socket folder, opened as a handle (see `SocketDir`); the folder is made (mode
+    /// 0700) when it is missing.
     ///
     /// # Errors
     /// [`Why::Socket`]: the runtime folder is not absolute, the socket folder is not private, or the path is too long.
     pub fn socket_of(&self, name: &ModuleName) -> Result<PathBuf, Why> {
-        let folder = self.socket_folder();
-        if !self.runtime.is_absolute() {
-            return Err(Why::Socket);
-        }
-        if !folder.exists() {
-            let _ = std::fs::DirBuilder::new().mode(0o700).create(&folder);
-        }
-        fs_core_os::check_private_dir(&folder).map_err(|_| Why::Socket)?;
-        let socket = folder.join(format!("{name}.sock"));
-        if socket.as_os_str().len() > MAX_SOCKET_PATH {
-            return Err(Why::Socket);
-        }
-        Ok(socket)
-    }
-
-    pub(super) fn socket_folder(&self) -> PathBuf {
-        self.runtime.join(SOCKET_FOLDER)
+        SocketDir::open(&self.runtime, true)?
+            .ok_or(Why::Socket)?
+            .real(name)
     }
 
     fn dial(socket: &Path, wait: Duration) -> std::io::Result<UnixStream> {
@@ -106,6 +90,10 @@ impl ModuleHost {
         socket: &Path,
         refused: std::io::ErrorKind,
     ) -> Result<(), EnsureError> {
+        // the program file is opened once more and compared with the file that was listed: a replaced file is refused, never started
+        self.installed
+            .recheck_service(name)
+            .map_err(|_| EnsureError::ServiceChanged)?;
         let module = self.installed.get(name).ok_or(EnsureError::NotInstalled)?;
         // nobody listens: a socket file that is left over from a service that ended is removed, then the service makes its own
         if refused == std::io::ErrorKind::ConnectionRefused {
@@ -138,7 +126,11 @@ impl ModuleHost {
         if self.installed.get(name).is_none() {
             return Err(EnsureError::NotInstalled);
         }
-        let socket = self.socket_of(name).map_err(EnsureError::Unreachable)?;
+        let dir = SocketDir::open(&self.runtime, true)
+            .map_err(EnsureError::Unreachable)?
+            .ok_or(EnsureError::Unreachable(Why::Socket))?;
+        let socket = dir.real(name).map_err(EnsureError::Unreachable)?;
+        let dial_path = dir.through_handle(name);
         let began = Instant::now();
         let mut started_here = false;
         let mut pause = self.limits.step_first;
@@ -147,7 +139,7 @@ impl ModuleHost {
             let wait = remaining
                 .min(self.limits.call)
                 .max(Duration::from_millis(1));
-            match Self::dial(&socket, wait) {
+            match Self::dial(&dial_path, wait) {
                 Ok(stream) => {
                     match hello(stream, name, mint, self.levels, Some(self.limits.call)) {
                         Ok(connected) => return Ok(connected),

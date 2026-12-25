@@ -22,7 +22,7 @@ use fs_core_connector::{
 };
 use fs_core_contract::module_capnp::module::hello_results;
 use fs_core_contract::{Answer as Wire, Word, encode_answer, split_call};
-use fs_core_module::run::{Child, Mint, StartSpec, Starter};
+use fs_core_module::run::{Child, Held, Mint, StartSpec, Starter};
 use fs_core_module::shared::{ModuleName, Signed};
 
 pub fn name(text: &str) -> ModuleName {
@@ -181,10 +181,24 @@ pub struct Seen {
     pub starts: AtomicU32,
     pub specs: Mutex<Vec<StartSpec>>,
     pub ended_children: AtomicU32,
+    pub held_pids: Mutex<Vec<u32>>,
     pub ended_pids: Mutex<Vec<u32>>,
 }
 
+struct FakeHeld {
+    pid: u32,
+    seen: Arc<Seen>,
+}
+
+impl Held for FakeHeld {
+    fn end(&self) -> io::Result<()> {
+        self.seen.ended_pids.lock().unwrap().push(self.pid);
+        Ok(())
+    }
+}
+
 pub struct FakeStarter {
+    pub hold_fails: bool,
     pub how: Start,
     pub seen: Arc<Seen>,
 }
@@ -228,9 +242,15 @@ impl Starter for FakeStarter {
         }))
     }
 
-    fn end_process(&self, pid: u32) -> io::Result<()> {
-        self.seen.ended_pids.lock().unwrap().push(pid);
-        Ok(())
+    fn hold(&self, pid: u32) -> io::Result<Box<dyn Held>> {
+        self.seen.held_pids.lock().unwrap().push(pid);
+        if self.hold_fails {
+            return Err(io::Error::from(io::ErrorKind::NotFound));
+        }
+        Ok(Box::new(FakeHeld {
+            pid,
+            seen: Arc::clone(&self.seen),
+        }))
     }
 }
 

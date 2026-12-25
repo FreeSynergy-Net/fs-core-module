@@ -9,6 +9,7 @@ mod error;
 mod hello;
 mod host;
 mod limits;
+mod socket;
 mod starter;
 mod stop;
 
@@ -16,4 +17,4 @@ pub use error::{EnsureError, StopError, Stopped, Why};
 pub use hello::{Connected, Levels, Mint, handshake};
 pub use host::{ModuleHost, SOCKET_FOLDER};
 pub use limits::Limits;
-pub use starter::{Child, ProcessStarter, StartSpec, Starter};
+pub use starter::{Child, DEFAULT_ENV, Held, ProcessStarter, StartSpec, Starter};

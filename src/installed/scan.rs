@@ -20,12 +20,13 @@ fn one(root: &Folder, path: &Path, name: &str) -> Result<InstalledModule, &'stat
     let folder = root.sub(name).map_err(Cause::word)?;
     let bytes = folder.read(IDENTITY, MAX_FILE).map_err(Cause::word)?;
     let identity = read_identity(&bytes, name).map_err(super::PackageRefusal::word)?;
-    folder.program(SERVICE).map_err(Cause::word)?;
+    let program = folder.program(SERVICE).map_err(Cause::word)?;
     let home = path.join(name);
     Ok(InstalledModule {
         name: identity.name,
         version: identity.version,
         service: home.join(SERVICE),
+        identity: program,
         forms_file: folder.has(FORMS).then(|| home.join(FORMS)),
     })
 }

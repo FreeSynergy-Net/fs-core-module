@@ -51,6 +51,7 @@ fn r11_the_accepted_levels_are_data() {
     let mut host = ModuleHost::new(
         Installed::open(&rig.dir.path().join("install"), 0).unwrap(),
         Box::new(FakeStarter {
+            hold_fails: false,
             how: level(2),
             seen: Arc::clone(&rig.seen),
         }),

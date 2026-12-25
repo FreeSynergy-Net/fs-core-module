@@ -136,6 +136,25 @@ fn i12_the_declared_forms_come_from_the_package_data() {
     );
 }
 
+/// I-12b: the forms text is the file as read; empty without a forms file; a module that is not installed is refused.
+#[test]
+fn i12b_the_forms_text_is_the_file_as_read() {
+    let dir = scratch();
+    let forms = "[[form]]\nname = \"task\"\nversion = \"1.0.0\"\n";
+    module(dir.path(), "tasks", "1.0.0", Some(forms));
+    module(dir.path(), "notes", "0.1.0", None);
+    let installed = open(dir.path());
+    assert_eq!(
+        installed.forms_text(&name("tasks")).unwrap(),
+        forms.as_bytes()
+    );
+    assert_eq!(installed.forms_text(&name("notes")), Ok(Vec::new()));
+    assert_eq!(
+        installed.forms_text(&name("absent")),
+        Err(FormsRefusal::NotInstalled)
+    );
+}
+
 /// I-13: a forms file with a flaw is refused with its word, a link in its place is never followed.
 #[test]
 fn i13_a_flawed_forms_file_is_refused() {

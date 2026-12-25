@@ -37,4 +37,19 @@ impl Installed {
         let bytes = folder.read(FORMS, MAX_FILE).map_err(FormsRefusal::Folder)?;
         read_forms(&bytes).map_err(FormsRefusal::Package)
     }
+
+    /// The bytes of the forms file of a module, as read through the trusted open (at most [`MAX_FILE`] bytes); empty when the module has
+    /// no forms file. The text is the module's own declaration: the caller reads it with the description reader it owns.
+    ///
+    /// # Errors
+    /// [`FormsRefusal`].
+    pub fn forms_text(&self, name: &ModuleName) -> Result<Vec<u8>, FormsRefusal> {
+        let module = self.get(name).ok_or(FormsRefusal::NotInstalled)?;
+        if module.forms_file.is_none() {
+            return Ok(Vec::new());
+        }
+        let root = Folder::open_root(self.root()).map_err(FormsRefusal::Folder)?;
+        let folder = root.sub(name.as_str()).map_err(FormsRefusal::Folder)?;
+        folder.read(FORMS, MAX_FILE).map_err(FormsRefusal::Folder)
+    }
 }

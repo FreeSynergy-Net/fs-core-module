@@ -19,7 +19,7 @@ use support::{Behaviour, FakeStarter, NoStamp, Stamper, Start, WrongStamp, name,
 /// R-9: a level below the minimum is refused (version too old); the service this call started is ended again.
 #[test]
 fn r9_a_level_that_is_too_old_is_refused() {
-    let mut rig = rig(level(0));
+    let rig = rig(level(0));
     assert_eq!(
         rig.host.ensure_running(&name("tasks"), &Stamper).err(),
         Some(EnsureError::VersionTooOld {
@@ -33,7 +33,7 @@ fn r9_a_level_that_is_too_old_is_refused() {
 /// R-10: a level above the maximum is refused (version too new); the service this call started is ended again.
 #[test]
 fn r10_a_level_that_is_too_new_is_refused() {
-    let mut rig = rig(level(2));
+    let rig = rig(level(2));
     assert_eq!(
         rig.host.ensure_running(&name("tasks"), &Stamper).err(),
         Some(EnsureError::VersionTooNew {
@@ -48,7 +48,7 @@ fn r10_a_level_that_is_too_new_is_refused() {
 #[test]
 fn r11_the_accepted_levels_are_data() {
     let rig = rig(level(2));
-    let mut host = ModuleHost::new(
+    let host = ModuleHost::new(
         Installed::open(&rig.dir.path().join("install"), 0).unwrap(),
         Box::new(FakeStarter {
             hold_fails: false,
@@ -71,7 +71,7 @@ fn r11_the_accepted_levels_are_data() {
 /// R-12: no stamp from the caller, a stamp the module refuses, and an answer that is no `hello` are three different refusals.
 #[test]
 fn r12_stamp_refusal_and_bad_answer_are_told_apart() {
-    let mut rig = rig(listens(Duration::ZERO));
+    let rig = rig(listens(Duration::ZERO));
     assert_eq!(
         rig.host.ensure_running(&name("tasks"), &NoStamp).err(),
         Some(EnsureError::NoStamp)
@@ -87,7 +87,7 @@ fn r12_stamp_refusal_and_bad_answer_are_told_apart() {
             ..Behaviour::default()
         },
     };
-    let mut other = self::rig(garbage);
+    let other = self::rig(garbage);
     assert_eq!(
         other.host.ensure_running(&name("tasks"), &Stamper).err(),
         Some(EnsureError::BadAnswer)

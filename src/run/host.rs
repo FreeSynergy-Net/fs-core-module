@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard};
 use std::time::{Duration, Instant};
 
 use crate::shared::ModuleName;
@@ -13,19 +14,20 @@ use crate::shared::ModuleName;
 use super::hello::{Attempt, hello};
 use super::socket::SocketDir;
 use super::{Child, Connected, EnsureError, Levels, Limits, Mint, StartSpec, Starter, Why};
-use crate::installed::Installed;
+use crate::installed::{Cause, Installed};
 
 /// The folder inside the runtime folder that holds the sockets of the services. It must be a private folder of this person.
 pub const SOCKET_FOLDER: &str = "fs-modules";
 
 /// The module host.
 pub struct ModuleHost {
-    pub(super) installed: Installed,
+    installed: RwLock<Installed>,
     pub(super) starter: Box<dyn Starter>,
     pub(super) runtime: PathBuf,
     pub(super) limits: Limits,
     pub(super) levels: Levels,
-    pub(super) children: HashMap<ModuleName, Box<dyn Child>>,
+    children: Mutex<HashMap<ModuleName, Box<dyn Child>>>,
+    locks: Mutex<HashMap<ModuleName, Arc<Mutex<()>>>>,
 }
 
 impl ModuleHost {
@@ -39,24 +41,43 @@ impl ModuleHost {
         levels: Levels,
     ) -> Self {
         Self {
-            installed,
+            installed: RwLock::new(installed),
             starter,
             runtime: runtime_dir.to_owned(),
             limits,
             levels,
-            children: HashMap::new(),
+            children: Mutex::new(HashMap::new()),
+            locks: Mutex::new(HashMap::new()),
         }
     }
 
-    /// The installed list.
-    #[must_use]
-    pub fn installed(&self) -> &Installed {
-        &self.installed
+    /// The installed list, to read; held only briefly (never across a start, a handshake or a stop).
+    pub fn installed(&self) -> RwLockReadGuard<'_, Installed> {
+        self.installed
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The installed list, to read the folder again.
-    pub fn installed_mut(&mut self) -> &mut Installed {
-        &mut self.installed
+    /// Reads the install folder again (a short write lock of the list).
+    ///
+    /// # Errors
+    /// The [`Cause`] of the install folder.
+    pub fn refresh_installed(&self, now_ms: u64) -> Result<usize, Cause> {
+        self.installed
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .refresh(now_ms)
+    }
+
+    /// The bookkeeping map of the services this host started: a short lock, never held across a start, a socket read or a wait.
+    pub(super) fn children(&self) -> MutexGuard<'_, HashMap<ModuleName, Box<dyn Child>>> {
+        self.children.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The lock of ONE module: taken for its start, handshake and stop. Another module has another lock, so modules start in parallel.
+    pub(super) fn module_lock(&self, name: &ModuleName) -> Arc<Mutex<()>> {
+        let mut locks = self.locks.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(locks.entry(name.clone()).or_default())
     }
 
     /// The socket of a module: one path in the private socket folder, opened as a handle (see `SocketDir`); the folder is made (mode
@@ -78,37 +99,45 @@ impl ModuleHost {
     }
 
     /// Whether the service this host started is gone: forgets it, so the next try starts a new one.
-    fn forget_dead(&mut self, name: &ModuleName) {
-        if self.children.get_mut(name).is_some_and(|c| !c.alive()) {
-            self.children.remove(name);
+    fn forget_dead(&self, name: &ModuleName) {
+        let mut children = self.children();
+        if children.get_mut(name).is_some_and(|c| !c.alive()) {
+            children.remove(name);
         }
     }
 
     fn start(
-        &mut self,
+        &self,
         name: &ModuleName,
         socket: &Path,
         refused: std::io::ErrorKind,
     ) -> Result<(), EnsureError> {
         // the program file is opened once more and compared with the file that was listed: a replaced file is refused, never started
-        self.installed
-            .recheck_service(name)
-            .map_err(|_| EnsureError::ServiceChanged)?;
-        let module = self.installed.get(name).ok_or(EnsureError::NotInstalled)?;
+        let program = {
+            let installed = self.installed();
+            installed
+                .recheck_service(name)
+                .map_err(|_| EnsureError::ServiceChanged)?;
+            installed
+                .get(name)
+                .ok_or(EnsureError::NotInstalled)?
+                .service
+                .clone()
+        };
         // nobody listens: a socket file that is left over from a service that ended is removed, then the service makes its own
         if refused == std::io::ErrorKind::ConnectionRefused {
             let _ = std::fs::remove_file(socket);
         }
         let spec = StartSpec {
             module: name.clone(),
-            program: module.service.clone(),
+            program,
             socket: socket.to_owned(),
         };
         let child = self
             .starter
             .start(&spec)
             .map_err(|_| EnsureError::Unreachable(Why::Start))?;
-        self.children.insert(name.clone(), child);
+        self.children().insert(name.clone(), child);
         Ok(())
     }
 
@@ -119,13 +148,17 @@ impl ModuleHost {
     /// # Errors
     /// [`EnsureError`]: not installed, unreachable, version too old, version too new, no stamp, refused, bad answer.
     pub fn ensure_running(
-        &mut self,
+        &self,
         name: &ModuleName,
         mint: &dyn Mint,
     ) -> Result<Connected, EnsureError> {
-        if self.installed.get(name).is_none() {
+        if self.installed().get(name).is_none() {
             return Err(EnsureError::NotInstalled);
         }
+        // one start at a time per module: a second caller of the SAME module waits here, then finds the service the first one started
+        // (its own connection to the same service, no second process); another module has another lock
+        let lock = self.module_lock(name);
+        let _one_at_a_time = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = SocketDir::open(&self.runtime, true)
             .map_err(EnsureError::Unreachable)?
             .ok_or(EnsureError::Unreachable(Why::Socket))?;
@@ -154,10 +187,11 @@ impl ModuleHost {
                 }
                 Err(error) => {
                     self.forget_dead(name);
-                    if started_here && !self.children.contains_key(name) {
+                    let held = self.children().contains_key(name);
+                    if started_here && !held {
                         return Err(EnsureError::Unreachable(Why::Start));
                     }
-                    if !self.children.contains_key(name) {
+                    if !held {
                         self.start(name, &socket, error.kind())?;
                         started_here = true;
                     }

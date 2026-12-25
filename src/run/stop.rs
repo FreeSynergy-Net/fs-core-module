@@ -7,6 +7,7 @@
 //! signal goes through the same pidfd.
 
 use std::os::unix::net::UnixStream;
+use std::sync::PoisonError;
 
 use super::socket::SocketDir;
 use super::{Image, ModuleHost, StopError, Stopped};
@@ -29,8 +30,9 @@ fn runs(image: &Image, module: &InstalledModule) -> bool {
 
 impl ModuleHost {
     /// Ends a service that `ensure_running` started and found not usable.
-    pub(super) fn end_started(&mut self, name: &ModuleName) {
-        if let Some(mut child) = self.children.remove(name) {
+    pub(super) fn end_started(&self, name: &ModuleName) {
+        let child = self.children().remove(name);
+        if let Some(mut child) = child {
             child.end(self.limits.end_grace);
         }
     }
@@ -41,8 +43,12 @@ impl ModuleHost {
     ///
     /// # Errors
     /// [`StopError`]; nothing was signalled then.
-    pub fn stop(&mut self, name: &ModuleName) -> Result<Stopped, StopError> {
-        if let Some(mut child) = self.children.remove(name) {
+    pub fn stop(&self, name: &ModuleName) -> Result<Stopped, StopError> {
+        // a stop during a start of the same module WAITS for that start (the module lock), then ends what it started
+        let lock = self.module_lock(name);
+        let _one_at_a_time = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let started = self.children().remove(name);
+        if let Some(mut child) = started {
             child.end(self.limits.end_grace);
             return Ok(Stopped::Ended);
         }
@@ -57,7 +63,8 @@ impl ModuleHost {
         if !fs_core_os::same_user(&first) {
             return Err(StopError::Peer);
         }
-        let module = self.installed.get(name).ok_or(StopError::NotInstalled)?;
+        let installed = self.installed();
+        let module = installed.get(name).ok_or(StopError::NotInstalled)?;
         let held = self
             .starter
             .hold(first.pid)

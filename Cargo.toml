@@ -10,9 +10,21 @@ repository = "https://github.com/FreeSynergy-Net/fs-core-module"
 publish = ["freesynergy"]
 
 [dependencies]
+# The one command-and-module contract: the eight words, `hello` and its level.
+fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
+# The connector: the client that carries a call, the frames, the hello of a connection.
+fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
+# The OS facts: the peer of a socket, the check of a private folder.
+fs-core-os = { version = "0.1.0", registry = "freesynergy" }
+# The hello message of the module contract.
+capnp = "0.27"
+# The package data of a module (`module.toml`, `forms.toml`): external configuration files are TOML.
+toml = { version = "0.8", default-features = false, features = ["parse"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# Open once without following a link, ask the open handle (owner, mode), send the end signal.
+rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
 
 [dev-dependencies]
 tempfile = "3"

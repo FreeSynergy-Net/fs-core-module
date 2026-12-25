@@ -10,7 +10,7 @@ mod support;
 use std::os::unix::fs::PermissionsExt as _;
 use std::time::{Duration, Instant};
 
-use fs_core_module::run::{ProcessStarter, StartSpec, Starter};
+use fs_core_module::run::{Limits, ProcessStarter, StartSpec, Starter, start_bounded};
 use support::{name, scratch};
 
 fn script(dir: &std::path::Path) -> std::path::PathBuf {
@@ -47,18 +47,13 @@ fn p1_the_service_gets_only_the_named_environment() {
         program: script(dir.path()),
         socket: socket.clone(),
     };
-    // a script just written can be "text file busy" while a parallel test forks and still holds the write handle: try again a few times
-    let starter = ProcessStarter::passing(["HOME", "FS_NOT_SET_ANYWHERE"]);
-    let mut tries = 0;
-    let mut child = loop {
-        match starter.start(&spec) {
-            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 40 => {
-                tries += 1;
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            other => break other.unwrap(),
-        }
-    };
+    // a script just written can be "text file busy": the bounded start tries again on that one error
+    let mut child = start_bounded(
+        &ProcessStarter::passing(["HOME", "FS_NOT_SET_ANYWHERE"]),
+        &spec,
+        &Limits::default(),
+    )
+    .unwrap();
     let env = wait_for(&dir.path().join("tasks.sock.env"));
     let arg = wait_for(&dir.path().join("tasks.sock.arg"));
     assert_eq!(arg.trim(), "--socket");

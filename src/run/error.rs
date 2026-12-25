@@ -12,8 +12,23 @@ pub enum Why {
     Socket,
     /// The service could not be started, or it ended during the start.
     Start,
+    /// The program file stayed "text file busy" for the whole bound of a start (cause `executable-busy`).
+    ExecutableBusy,
     /// The service did not answer `hello` within the cold wait bound.
     ColdWait,
+}
+
+impl Why {
+    /// The stable cause word.
+    #[must_use]
+    pub const fn cause(self) -> &'static str {
+        match self {
+            Self::Socket => "socket",
+            Self::Start => "start",
+            Self::ExecutableBusy => "executable-busy",
+            Self::ColdWait => "cold-wait",
+        }
+    }
 }
 
 /// Why `ensure_running` gave no connection.

@@ -17,4 +17,7 @@ pub use error::{EnsureError, StopError, Stopped, Why};
 pub use hello::{Connected, Levels, Mint, handshake};
 pub use host::{ModuleHost, SOCKET_FOLDER};
 pub use limits::Limits;
-pub use starter::{Child, DEFAULT_ENV, Held, Image, ProcessStarter, StartSpec, Starter};
+pub use starter::{
+    Child, DEFAULT_ENV, Held, Image, ProcessStarter, StartRefused, StartSpec, Starter,
+    start_bounded,
+};

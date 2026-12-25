@@ -10,6 +10,45 @@ use std::time::{Duration, Instant};
 
 use fs_core_value::ModuleName;
 
+use super::Limits;
+
+/// Why a bounded start gave no process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartRefused {
+    /// The program file stayed "text file busy" for the whole bound.
+    Busy,
+    /// Another error: it is not tried again.
+    Failed(io::ErrorKind),
+}
+
+/// Starts through `starter`, trying again ONLY when the program file is "text file busy" (an installer just wrote it): at most
+/// `limits.busy_tries` tries, `limits.busy_pause` apart, and never more than `limits.busy_cap` of waiting in all.
+///
+/// # Errors
+/// [`StartRefused`].
+pub fn start_bounded(
+    starter: &dyn Starter,
+    spec: &StartSpec,
+    limits: &Limits,
+) -> Result<Box<dyn Child>, StartRefused> {
+    let began = Instant::now();
+    let mut tries = 0;
+    loop {
+        match starter.start(spec) {
+            Ok(child) => return Ok(child),
+            Err(e) if e.kind() == io::ErrorKind::ExecutableFileBusy => {
+                tries += 1;
+                let waited = began.elapsed();
+                if tries >= limits.busy_tries || waited + limits.busy_pause > limits.busy_cap {
+                    return Err(StartRefused::Busy);
+                }
+                std::thread::sleep(limits.busy_pause);
+            }
+            Err(e) => return Err(StartRefused::Failed(e.kind())),
+        }
+    }
+}
+
 /// What a start needs: which module, which program, and the one socket the service must listen on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartSpec {

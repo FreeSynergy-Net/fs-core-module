@@ -13,7 +13,10 @@ use fs_core_value::ModuleName;
 
 use super::hello::{Attempt, hello};
 use super::socket::SocketDir;
-use super::{Child, Connected, EnsureError, Levels, Limits, Mint, StartSpec, Starter, Why};
+use super::{
+    Child, Connected, EnsureError, Levels, Limits, Mint, StartRefused, StartSpec, Starter, Why,
+    start_bounded,
+};
 use crate::installed::{Cause, Installed};
 
 /// The folder inside the runtime folder that holds the sockets of the services. It must be a private folder of this person.
@@ -133,10 +136,13 @@ impl ModuleHost {
             program,
             socket: socket.to_owned(),
         };
-        let child = self
-            .starter
-            .start(&spec)
-            .map_err(|_| EnsureError::Unreachable(Why::Start))?;
+        let child =
+            start_bounded(self.starter.as_ref(), &spec, &self.limits).map_err(|refused| {
+                EnsureError::Unreachable(match refused {
+                    StartRefused::Busy => Why::ExecutableBusy,
+                    StartRefused::Failed(_) => Why::Start,
+                })
+            })?;
         self.children().insert(name.clone(), child);
         Ok(())
     }

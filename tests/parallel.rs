@@ -29,6 +29,7 @@ fn limits() -> Limits {
         step_longest: Duration::from_millis(20),
         call: Duration::from_secs(2),
         end_grace: Duration::from_millis(50),
+        ..Limits::default()
     }
 }
 

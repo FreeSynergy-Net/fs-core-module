@@ -22,7 +22,7 @@ use fs_core_connector::{
 };
 use fs_core_contract::module_capnp::module::hello_results;
 use fs_core_contract::{Answer as Wire, Word, encode_answer, split_call};
-use fs_core_module::run::{Child, Held, Mint, StartSpec, Starter};
+use fs_core_module::run::{Child, Held, Image, Mint, StartSpec, Starter};
 use fs_core_module::shared::{ModuleName, Signed};
 
 pub fn name(text: &str) -> ModuleName {
@@ -191,6 +191,17 @@ struct FakeHeld {
 }
 
 impl Held for FakeHeld {
+    fn image(&self) -> io::Result<Image> {
+        use std::os::unix::fs::MetadataExt as _;
+        let exe = format!("/proc/{}/exe", self.pid);
+        let meta = std::fs::metadata(&exe)?;
+        Ok(Image {
+            path: std::fs::read_link(&exe)?,
+            device: meta.dev(),
+            inode: meta.ino(),
+        })
+    }
+
     fn end(&self) -> io::Result<()> {
         self.seen.ended_pids.lock().unwrap().push(self.pid);
         Ok(())

@@ -72,6 +72,12 @@ impl FileIdentity {
         }
     }
 
+    /// Whether a file given as device and inode is this file.
+    #[must_use]
+    pub fn same_inode(&self, device: u64, inode: u64) -> bool {
+        self.device == device && self.inode == inode
+    }
+
     /// Whether `meta` is the same file (device and inode only: the process behind `/proc/<pid>/exe` has no change time of its own).
     #[must_use]
     pub fn same_file(&self, meta: &std::fs::Metadata) -> bool {

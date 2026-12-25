@@ -3,28 +3,25 @@
 //! Pattern: Command + Guard - `stop` is one word of the host; what runs behind it is told to end (never forced first). A service found
 //! behind the socket is signalled only when (1) the socket folder is the private one, opened as a handle, (2) the peer runs as this user,
 //! (3) the process is held by a pidfd BEFORE it is measured a second time and the two measurements are equal (a reused process id has
-//! another start time), and (4) its program is the installed service file of the module.
+//! another start time), and (4) the image of THAT pidfd (`fs_core_os::process_image`) is the installed service file of the module; the
+//! signal goes through the same pidfd.
 
 use std::os::unix::net::UnixStream;
 
 use super::socket::SocketDir;
-use super::{ModuleHost, StopError, Stopped};
+use super::{Image, ModuleHost, StopError, Stopped};
 use crate::installed::InstalledModule;
 use crate::shared::ModuleName;
 
 const DELETED: &str = " (deleted)";
 
-/// Whether the process `pid` runs the program file of `module`: the same file, or (a file replaced by a package manager after the
-/// start) the path of the installed service.
-fn runs(pid: u32, module: &InstalledModule) -> bool {
-    let exe = format!("/proc/{pid}/exe");
-    if std::fs::metadata(&exe).is_ok_and(|m| module.identity.same_file(&m)) {
+/// Whether the image of a held process is the program file of `module`: the same file, or (a file replaced by a package manager after
+/// the start) the path of the installed service.
+fn runs(image: &Image, module: &InstalledModule) -> bool {
+    if module.identity.same_inode(image.device, image.inode) {
         return true;
     }
-    let Ok(target) = std::fs::read_link(&exe) else {
-        return false;
-    };
-    let target = target.to_string_lossy();
+    let target = image.path.to_string_lossy();
     let target = target.strip_suffix(DELETED).unwrap_or(&target);
     std::fs::canonicalize(&module.service)
         .is_ok_and(|service| service.as_os_str().to_string_lossy() == target)
@@ -69,7 +66,8 @@ impl ModuleHost {
         if second != first {
             return Err(StopError::Changed);
         }
-        if !runs(first.pid, module) {
+        let image = held.image().map_err(|_| StopError::Changed)?;
+        if !runs(&image, module) {
             return Err(StopError::NotTheService);
         }
         held.end().map_err(|e| StopError::End(e.kind()))?;

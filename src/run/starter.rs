@@ -30,8 +30,26 @@ pub trait Child: Send {
     fn end(&mut self, grace: Duration);
 }
 
+/// What program a held process runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+    /// The resolved path of the program file (what its image points to).
+    pub path: PathBuf,
+    /// The device of that file.
+    pub device: u64,
+    /// The inode of that file.
+    pub inode: u64,
+}
+
 /// A process this host holds by a handle that cannot name another process later (a pidfd): signalling it can never hit a reused process id.
 pub trait Held {
+    /// Which program file the held process runs (device and inode of the file behind its image), asked of the handle, so the answer is
+    /// about THIS process.
+    ///
+    /// # Errors
+    /// The system's error when the process is gone or cannot be looked at.
+    fn image(&self) -> io::Result<Image>;
+
     /// Asks the held process to end.
     ///
     /// # Errors
@@ -84,6 +102,22 @@ impl Default for ProcessStarter {
 struct Pidfd(std::os::fd::OwnedFd);
 
 impl Held for Pidfd {
+    #[cfg(target_os = "linux")]
+    fn image(&self) -> io::Result<Image> {
+        let image = fs_core_os::process_image(&self.0)
+            .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?;
+        Ok(Image {
+            path: image.path,
+            device: image.device,
+            inode: image.inode,
+        })
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn image(&self) -> io::Result<Image> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
+
     #[cfg(target_os = "linux")]
     fn end(&self) -> io::Result<()> {
         rustix::process::pidfd_send_signal(&self.0, rustix::process::Signal::TERM)

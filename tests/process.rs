@@ -84,6 +84,9 @@ fn p3_a_process_is_held_by_a_pidfd_and_ended_through_it() {
         .unwrap();
     let held = ProcessStarter::default().hold(child.id()).unwrap();
     assert!(child.try_wait().unwrap().is_none());
+    // the image is asked of the handle: it is the file behind `sleep`
+    let image = held.image().unwrap();
+    assert!(image.path.ends_with("sleep"), "{:?}", image.path);
     held.end().unwrap();
     let status = child.wait().unwrap();
     assert!(!status.success(), "the process ended by the signal");

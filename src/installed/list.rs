@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fs_core_registry::live::{Applied, LiveView, Owner, Position, Revision, Update};
-use fs_core_registry::{Keyed, LogEntry, Registry, WriteRule};
+use fs_core_registry::{Keyed, LogEntry, Refused, Registry, WriteRule};
 
 use super::scan::scan;
 use super::trusted::{Cause, FileIdentity, Folder};
@@ -53,7 +53,7 @@ impl From<&InstalledModule> for ModuleFact {
 pub struct Skipped {
     /// The name of the folder.
     pub folder: String,
-    /// The cause word: one of [`Cause::word`] or `PackageRefusal::word`.
+    /// The cause word: one of [`Cause::word`], `PackageRefusal::word`, or the code of a refusal of the registry (`registry-write-not-allowed`, ...).
     pub cause: &'static str,
 }
 
@@ -76,6 +76,13 @@ pub enum ServiceChanged {
     Folder(Cause),
     /// The file is another file than the listed one.
     Replaced,
+}
+
+fn refused(key: &str, refusal: &Refused) -> Skipped {
+    Skipped {
+        folder: key.to_owned(),
+        cause: refusal.code(),
+    }
 }
 
 /// The installed modules.
@@ -108,13 +115,21 @@ impl Installed {
     }
 
     /// Reads the folder again; the list, its revision, its log and the live view follow. Answers how many entries were added, removed
-    /// or replaced (a module whose version or files changed is replaced).
+    /// or replaced (a module whose version or files changed is replaced). An entry the registry refuses is never lost silently: it is in
+    /// [`Installed::skipped`] with the registry's refusal code as its cause.
     ///
     /// # Errors
     /// The [`Cause`] of the root; the list stays as it was.
     pub fn refresh(&mut self, now_ms: u64) -> Result<usize, Cause> {
-        let (found, skipped) = scan(&self.root)?;
-        self.skipped = skipped;
+        self.refresh_as(OPEN_ACTOR, now_ms)
+    }
+
+    /// [`Installed::refresh`] under the actor `actor`; the write rule of the list decides whether it may write (only [`OPEN_ACTOR`] may).
+    ///
+    /// # Errors
+    /// The [`Cause`] of the root; the list stays as it was.
+    pub fn refresh_as(&mut self, actor: &str, now_ms: u64) -> Result<usize, Cause> {
+        let (found, mut skipped) = scan(&self.root)?;
         let gone: Vec<String> = self
             .list
             .iter()
@@ -123,19 +138,28 @@ impl Installed {
             .collect();
         let mut changes = 0;
         for key in gone {
-            let _ = self.list.remove_as(OPEN_ACTOR, &key, now_ms);
-            changes += 1;
+            match self.list.remove_as(actor, &key, now_ms) {
+                Ok(_) => changes += 1,
+                Err(refusal) => skipped.push(refused(&key, &refusal)),
+            }
         }
         for module in found {
-            if self.list.get(module.name.as_str()) == Some(&module) {
+            let key = module.name.to_string();
+            if self.list.get(&key) == Some(&module) {
                 continue;
             }
-            let _ = self
-                .list
-                .remove_as(OPEN_ACTOR, module.name.as_str(), now_ms);
-            let _ = self.list.register_as(OPEN_ACTOR, Box::new(module), now_ms);
-            changes += 1;
+            if self.list.get(&key).is_some()
+                && let Err(refusal) = self.list.remove_as(actor, &key, now_ms)
+            {
+                skipped.push(refused(&key, &refusal));
+                continue;
+            }
+            match self.list.register_as(actor, Box::new(module), now_ms) {
+                Ok(_) => changes += 1,
+                Err(refusal) => skipped.push(refused(&key, &refusal)),
+            }
         }
+        self.skipped = skipped;
         if changes > 0 || self.position == 0 {
             self.publish(now_ms);
         }

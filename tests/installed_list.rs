@@ -202,3 +202,49 @@ fn i13_a_flawed_forms_file_is_refused() {
         Err(FormsRefusal::Folder(Cause::NotAFile))
     );
 }
+
+/// I-14: an entry the registry refuses is not lost silently: a writer the write rule does not name gets every add and every removal
+/// refused, and each one is in `skipped()` with the registry's refusal code; the list stays as it was.
+#[test]
+fn i14_an_entry_the_registry_refuses_is_reported() {
+    let dir = scratch();
+    module(dir.path(), "tasks", "1.0.0", None);
+    module(dir.path(), "notes", "0.1.0", None);
+    let mut installed = open(dir.path());
+    // replace one (remove then add refused), remove one (refused) and add one (refused)
+    std::fs::write(
+        dir.path().join("tasks/module.toml"),
+        "name = \"tasks\"\nversion = \"1.1.0\"\n",
+    )
+    .unwrap();
+    std::fs::remove_dir_all(dir.path().join("notes")).unwrap();
+    module(dir.path(), "extra", "0.2.0", None);
+    assert_eq!(installed.refresh_as("intruder", 5), Ok(0));
+    let refused: Vec<_> = installed
+        .skipped()
+        .iter()
+        .map(|s| (s.folder.as_str(), s.cause))
+        .collect();
+    assert_eq!(
+        refused,
+        [
+            ("notes", "registry-write-not-allowed"),
+            ("extra", "registry-write-not-allowed"),
+            ("tasks", "registry-write-not-allowed"),
+        ]
+    );
+    let list: Vec<_> = installed
+        .list()
+        .map(|m| (m.name.to_string(), m.version.clone()))
+        .collect();
+    assert_eq!(
+        list,
+        [
+            ("notes".to_owned(), "0.1.0".to_owned()),
+            ("tasks".to_owned(), "1.0.0".to_owned())
+        ]
+    );
+    // the host itself still writes, and the report is gone
+    assert_eq!(installed.refresh(6), Ok(3));
+    assert_eq!(installed.skipped(), []);
+}

@@ -26,8 +26,8 @@ mod watch;
 pub use hook::{ModuleFact, UpdateHook, watched_files};
 pub use marker::{Mark, Marker, Said, State};
 pub use quiet::{Calm, NoSignal, PackageLocks, SETTLE, Settle, Transaction};
-pub use stamp::{Change, Role, Stamp, Watched};
 pub use saved::Saved;
+pub use stamp::{Change, Role, Stamp, Watched};
 pub use watch::{Act, POLL, Running, Say, Watcher};
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use fs_core_module::programs::{
 
 fn text(name: &str) -> String {
     format!(
-        "format = \"fs-program/1\"\n[program]\nname = \"{name}\"\nversion = \"0.1.0\"\ntitle = \"t\"\nicon = \"i\"\n\n[[frontend]]\nname = \"main\"\ndescription = \"main.toml\"\nstart = true\n"
+        "format = \"fsp/1\"\nrole = \"program\"\n[program]\nname = \"{name}\"\nversion = \"0.1.0\"\ntitle = \"t\"\nicon = \"i\"\n\n[[frontend]]\nname = \"main\"\ndescription = \"main.toml\"\nstart = true\n"
     )
 }
 
@@ -105,7 +105,7 @@ fn one_syntax_error_refuses_the_whole_call() {
     let mut entries = pairs(&["alpha", "beta"]);
     entries.push(("broken".to_owned(), "not a program file".to_owned()));
     let refused = declared_programs(entries).unwrap_err();
-    assert_eq!(refused.code(), "program-file-syntax");
+    assert_eq!(refused.code(), "fsp-syntax");
 }
 
 #[test]

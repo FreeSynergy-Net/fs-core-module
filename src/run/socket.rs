@@ -36,12 +36,8 @@ impl SocketDir {
         }
         match fs_core_os::this_node().private_folder().open_private(&path) {
             Ok(handle) => Ok(Some(Self { handle, path })),
-            // The folder is not there: only a path that is really absent is "nothing running"; any other refusal is an error.
-            Err(fs_core_os::Refusal::Refused(fs_core_os::RefusedReason::Unlookable))
-                if !create
-                    && std::fs::symlink_metadata(&path)
-                        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) =>
-            {
+            // The folder is not there (`Gone`): nothing is running; any other refusal is an error.
+            Err(fs_core_os::Refusal::Refused(fs_core_os::RefusedReason::Gone)) if !create => {
                 Ok(None)
             }
             Err(_) => Err(Why::Socket),

@@ -16,7 +16,7 @@ fn program(root: &std::path::Path, folder: &str, declared: &str) {
     std::fs::write(
         home.join("program.toml"),
         format!(
-            "format = \"fs-program/1\"\n[program]\nname = \"{declared}\"\nversion = \"0.1.0\"\ntitle = \"t\"\nicon = \"i\"\n\n[[frontend]]\nname = \"main\"\ndescription = \"main.toml\"\nstart = true\n"
+            "format = \"fsp/1\"\nrole = \"program\"\n[program]\nname = \"{declared}\"\nversion = \"0.1.0\"\ntitle = \"t\"\nicon = \"i\"\n\n[[frontend]]\nname = \"main\"\ndescription = \"main.toml\"\nstart = true\n"
         ),
     )
     .unwrap();

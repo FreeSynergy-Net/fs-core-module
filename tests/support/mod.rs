@@ -97,11 +97,11 @@ impl Audit for Quiet {
 
 /// Serves one connection of the fake service on `stream` (any end of a socket pair, or an accepted socket).
 pub fn serve_one(stream: UnixStream, behaviour: &Behaviour, delay: Duration) {
-    let accepted: Accepted = accept(&stream, fs_core_os::this_node()).unwrap();
+    let mut link = fs_core_os::local_link(stream);
+    let accepted: Accepted = accept(&link).unwrap();
     std::thread::sleep(delay);
-    let mut stream = stream;
     let _ = serve(
-        &mut stream,
+        &mut link,
         &accepted,
         &Rule,
         &Hello(behaviour.clone()),

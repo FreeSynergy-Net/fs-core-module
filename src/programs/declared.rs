@@ -5,8 +5,8 @@
 
 use std::collections::BTreeSet;
 
-use fs_core_format_program_file::parse;
 use fs_core_value::{CheckedName as _, ProgramName};
+use fs_format_fsp::parse_program;
 
 use super::ProgramsRefusal;
 
@@ -42,7 +42,7 @@ where
                 folder: folder.to_owned(),
             });
         }
-        let file = parse(text).map_err(|error| ProgramsRefusal::ProgramFileSyntax {
+        let file = parse_program(text).map_err(|error| ProgramsRefusal::ProgramFileSyntax {
             folder: folder.to_owned(),
             fault: error.fault(),
             place: error.place().to_owned(),

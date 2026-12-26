@@ -5,13 +5,13 @@
 use std::fmt;
 
 use fs_core_format::{label_to_show, one_line};
-use fs_core_format_program_file::Fault;
+use fs_format_fsp::Fault;
 
 /// Why the declared programs were refused; any one refusal refuses the whole call, there is no half list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ProgramsRefusal {
-    /// The `program.toml` of a folder is not a valid program file (`program-file-syntax`, the format's own code).
+    /// The `program.toml` of a folder is not a valid program file (`fsp-syntax`, the format's own code).
     ProgramFileSyntax {
         /// The folder the file was in (raw: escape it before showing it).
         folder: String,
@@ -46,7 +46,7 @@ impl ProgramsRefusal {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Self::ProgramFileSyntax { .. } => "program-file-syntax",
+            Self::ProgramFileSyntax { .. } => "fsp-syntax",
             Self::ProgramNameMismatch { .. } => "program-name-mismatch",
             Self::ProgramTwice { .. } => "program-twice",
             Self::ProgramTooMany => "program-too-many",

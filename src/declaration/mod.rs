@@ -8,7 +8,7 @@
 mod parse;
 mod read;
 
-use fs_core_value::{CommandWord, KindName, ModuleName};
+use fs_core_value::{ActivityKind, CommandWord, KindName, ModuleName};
 
 pub use parse::MAX_COMMANDS;
 
@@ -19,8 +19,8 @@ pub struct CommandDeclaration {
     pub word: CommandWord,
     /// The kind of object the command works on.
     pub kind: KindName,
-    /// The activity the command performs on that kind.
-    pub activity: String,
+    /// The activity the command performs on that kind (a word of the closed list; an entry with another word is not a declaration).
+    pub activity: ActivityKind,
 }
 
 /// The question a workflow runner asks of the installed modules.

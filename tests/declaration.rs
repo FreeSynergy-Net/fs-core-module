@@ -11,7 +11,7 @@ use std::path::Path;
 
 use fs_core_module::declaration::{CommandDeclaration, CommandDeclarations as _};
 use fs_core_module::installed::Installed;
-use fs_core_value::{CheckedName as _, CommandWord, ModuleName};
+use fs_core_value::{ActivityKind, CheckedName as _, CommandWord, ModuleName};
 use support::{module, scratch};
 
 const SAMPLE: &str = r#"{
@@ -51,7 +51,7 @@ fn ask(installed: &Installed, module: &str, word: &str) -> Option<CommandDeclara
     )
 }
 
-fn kind_and_activity(found: Option<CommandDeclaration>) -> Option<(String, String)> {
+fn kind_and_activity(found: Option<CommandDeclaration>) -> Option<(String, ActivityKind)> {
     found.map(|d| (d.kind.to_string(), d.activity))
 }
 
@@ -63,7 +63,7 @@ fn the_sample_gives_kind_and_activity_of_a_declared_word() {
     assert_eq!(found.word.to_string(), "get");
     assert_eq!(
         kind_and_activity(Some(found)),
-        Some(("Workflow".into(), "View".into()))
+        Some(("Workflow".into(), ActivityKind::View))
     );
     assert!(ask(&installed, "workflow", "list").is_some());
 }
@@ -169,4 +169,49 @@ fn extra_fields_are_ignored() {
         "activity": "View", "access": 7, "reads": null, "label": [], "help": "x", "params": "y", "more": {} } ] }"#;
     let installed = installed_with(dir.path(), text);
     assert!(ask(&installed, "workflow", "get").is_some());
+}
+
+fn entry_with(capability: &str, activity: &str) -> String {
+    format!(r#"{{ "capability": "{capability}", "object": "Workflow", "activity": "{activity}" }}"#)
+}
+
+#[test]
+fn an_unknown_activity_word_leaves_the_entry_out_and_the_others_stay() {
+    let dir = scratch();
+    let text = commands(&[
+        entry_with("workflow.get", "view"),
+        entry_with("workflow.list", "Viewing"),
+        r#"{ "capability": "workflow.show", "object": "Workflow", "activity": 7 }"#.to_owned(),
+        entry_with("workflow.find", "Read"),
+    ]);
+    let installed = installed_with(dir.path(), &text);
+    for word in ["get", "list", "show"] {
+        assert_eq!(ask(&installed, "workflow", word), None, "{word}");
+    }
+    assert_eq!(
+        ask(&installed, "workflow", "find").map(|d| d.activity),
+        Some(ActivityKind::Read)
+    );
+}
+
+#[test]
+fn every_word_of_the_closed_list_is_read_through_a_file() {
+    let dir = scratch();
+    let words: Vec<String> = (0..ActivityKind::ALL.len())
+        .map(|index| format!("word{}", char::from(b'a' + u8::try_from(index).unwrap())))
+        .collect();
+    let entries: Vec<String> = ActivityKind::ALL
+        .iter()
+        .zip(&words)
+        .map(|(kind, word)| entry_with(&format!("workflow.{word}"), kind.as_str()))
+        .collect();
+    assert_eq!(entries.len(), 17);
+    let installed = installed_with(dir.path(), &commands(&entries));
+    for (kind, word) in ActivityKind::ALL.iter().zip(&words) {
+        assert_eq!(
+            ask(&installed, "workflow", word).map(|d| d.activity),
+            Some(*kind),
+            "{word}"
+        );
+    }
 }

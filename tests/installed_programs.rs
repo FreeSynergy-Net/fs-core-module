@@ -6,7 +6,8 @@
 
 mod support;
 
-use fs_core_module::installed::Installed;
+use fs_core_module::installed::{Installed, ProgramsListRefusal};
+use fs_core_module::programs::ProgramsRefusal;
 use support::{module, scratch};
 
 fn program(root: &std::path::Path, folder: &str, declared: &str) {
@@ -35,4 +36,39 @@ fn programs_are_listed_sorted_next_to_modules_and_a_bad_one_is_skipped() {
     assert_eq!(found.skipped.len(), 1);
     assert_eq!(found.skipped[0].folder, "liar");
     assert_eq!(found.skipped[0].cause, "program-name-mismatch");
+}
+
+fn many(count: usize, bad: usize) -> tempfile::TempDir {
+    let dir = scratch();
+    for index in 0..count {
+        let name = format!(
+            "p{}x{}",
+            char::from(b'a' + u8::try_from(index / 8).unwrap()),
+            index % 8
+        );
+        program(dir.path(), &name, if index < bad { "other" } else { &name });
+    }
+    dir
+}
+
+#[test]
+fn sixty_four_program_folders_are_listed() {
+    let dir = many(64, 3);
+    let found = Installed::open(dir.path(), 1).unwrap().programs().unwrap();
+    assert_eq!(found.names.len() + found.skipped.len(), 64);
+}
+
+#[test]
+fn sixty_five_program_folders_are_refused_and_skipped_ones_count() {
+    for bad in [0, 65] {
+        let dir = many(65, bad);
+        let refused = Installed::open(dir.path(), 1)
+            .unwrap()
+            .programs()
+            .unwrap_err();
+        assert_eq!(
+            refused,
+            ProgramsListRefusal::Programs(ProgramsRefusal::ProgramTooMany)
+        );
+    }
 }

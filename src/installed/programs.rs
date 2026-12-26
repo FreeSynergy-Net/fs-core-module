@@ -7,10 +7,20 @@ use fs_core_value::ProgramName;
 
 use super::list::{Installed, Skipped};
 use super::trusted::Cause;
-use crate::programs::{PROGRAM_ENTRY_MAX, declared_programs};
+use crate::programs::{MAX_PROGRAMS, PROGRAM_ENTRY_MAX, ProgramsRefusal, declared_programs};
 
 /// The name of the program file of a program.
 const PROGRAM_FILE: &str = "program.toml";
+
+/// Why the programs of the install folder were not listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ProgramsListRefusal {
+    /// The install folder itself failed its checks.
+    Folder(Cause),
+    /// More than [`MAX_PROGRAMS`] program folders (`program-too-many`); the files past the bound are never read.
+    Programs(ProgramsRefusal),
+}
 
 /// The programs found in the install folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,17 +35,25 @@ impl Installed {
     /// The programs in the install folder: every folder holding a `program.toml` that parses and names its folder. A folder without a
     /// `program.toml` is not a program folder (it may be a module) and is not reported here.
     ///
+    /// A folder that holds a `program.toml` counts as a program folder whether or not the file is accepted; more than [`MAX_PROGRAMS`] of
+    /// them are refused before any further file is read.
+    ///
     /// # Errors
-    /// The [`Cause`] of the root itself.
-    pub fn programs(&self) -> Result<InstalledPrograms, Cause> {
+    /// [`ProgramsListRefusal`].
+    pub fn programs(&self) -> Result<InstalledPrograms, ProgramsListRefusal> {
         let mut names = Vec::new();
         let mut skipped = Vec::new();
-        for folder in self.folder().names()? {
+        for folder in self.folder().names().map_err(ProgramsListRefusal::Folder)? {
             let Ok(home) = self.folder().sub(&folder) else {
                 continue;
             };
             if !home.has(PROGRAM_FILE) {
                 continue;
+            }
+            if names.len() + skipped.len() >= MAX_PROGRAMS {
+                return Err(ProgramsListRefusal::Programs(
+                    ProgramsRefusal::ProgramTooMany,
+                ));
             }
             let word = match home.read(PROGRAM_FILE, PROGRAM_ENTRY_MAX as u64) {
                 Err(cause) => cause.word(),

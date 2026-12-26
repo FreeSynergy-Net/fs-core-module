@@ -18,5 +18,5 @@ mod trusted;
 pub use forms::FormsRefusal;
 pub use list::{Installed, InstalledModule, OPEN_ACTOR, OpenRefused, ServiceChanged, Skipped};
 pub use package::{DeclaredForm, Identity, MAX_FILE, MAX_FORMS, PackageRefusal};
-pub use programs::InstalledPrograms;
+pub use programs::{InstalledPrograms, ProgramsListRefusal};
 pub use trusted::{Cause, FileIdentity};

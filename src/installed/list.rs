@@ -4,6 +4,7 @@
 //! under the one actor [`OPEN_ACTOR`], which the write rule of the list names. Readers hold [`Installed::view`]. This is the ONE file of the
 //! crate that names the registry crate.
 
+use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -88,6 +89,7 @@ fn refused(key: &str, refusal: &Refused) -> Skipped {
 /// The installed modules.
 pub struct Installed {
     root: PathBuf,
+    handle: Folder,
     list: Registry<InstalledModule>,
     view: Arc<LiveView<Vec<InstalledModule>>>,
     position: u64,
@@ -103,8 +105,29 @@ impl Installed {
         if !root.is_absolute() {
             return Err(OpenRefused::NotAbsolute);
         }
+        let handle = Folder::open_root(root).map_err(OpenRefused::Folder)?;
+        Self::with_folder(root, handle, now_ms)
+    }
+
+    /// Reads the install folder from `handle`, a handle of it the caller opened once; `root` is its absolute path, used to name the
+    /// files of the modules. The handle is judged again here (a folder, owned by this user, not writable by group or others), never
+    /// trusted blindly. The host owns the handle from here: every read goes through it, the folder is never opened by its path again, and
+    /// it is closed when the list is dropped. A caller that needs the folder afterwards passes a duplicate (`OwnedFd::try_clone`).
+    ///
+    /// # Errors
+    /// [`OpenRefused`].
+    pub fn open_handle(root: &Path, handle: OwnedFd, now_ms: u64) -> Result<Self, OpenRefused> {
+        if !root.is_absolute() {
+            return Err(OpenRefused::NotAbsolute);
+        }
+        let folder = Folder::from_handle(handle).map_err(OpenRefused::Folder)?;
+        Self::with_folder(root, folder, now_ms)
+    }
+
+    fn with_folder(root: &Path, handle: Folder, now_ms: u64) -> Result<Self, OpenRefused> {
         let mut me = Self {
             root: root.to_owned(),
+            handle,
             list: Registry::new().with_rule(WriteRule::only([OPEN_ACTOR])),
             view: Arc::new(LiveView::new(Owner::new(OPEN_ACTOR), None)),
             position: 0,
@@ -129,7 +152,7 @@ impl Installed {
     /// # Errors
     /// The [`Cause`] of the root; the list stays as it was.
     pub fn refresh_as(&mut self, actor: &str, now_ms: u64) -> Result<usize, Cause> {
-        let (found, mut skipped) = scan(&self.root)?;
+        let (found, mut skipped) = scan(&self.handle, &self.root)?;
         let gone: Vec<String> = self
             .list
             .iter()
@@ -240,8 +263,10 @@ impl Installed {
     /// [`ServiceChanged`].
     pub fn recheck_service(&self, name: &ModuleName) -> Result<(), ServiceChanged> {
         let listed = self.get(name).ok_or(ServiceChanged::NotListed)?;
-        let root = Folder::open_root(&self.root).map_err(ServiceChanged::Folder)?;
-        let folder = root.sub(name.as_str()).map_err(ServiceChanged::Folder)?;
+        let folder = self
+            .handle
+            .sub(name.as_str())
+            .map_err(ServiceChanged::Folder)?;
         let now = folder
             .program(super::scan::SERVICE)
             .map_err(ServiceChanged::Folder)?;

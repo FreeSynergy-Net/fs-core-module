@@ -122,6 +122,12 @@ impl Folder {
         Self::judged(handle)
     }
 
+    /// The root of the install folder from a handle the caller already opened: judged again here (a folder, owned by this user, not
+    /// writable by group or others), never trusted blindly.
+    pub(crate) fn from_handle(handle: OwnedFd) -> Result<Self, Cause> {
+        Self::judged(handle)
+    }
+
     fn judged(handle: OwnedFd) -> Result<Self, Cause> {
         let file = File::from(handle);
         let meta = file.metadata().map_err(|_| Cause::Unreadable)?;

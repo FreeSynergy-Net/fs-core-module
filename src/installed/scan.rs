@@ -31,16 +31,18 @@ fn one(root: &Folder, path: &Path, name: &str) -> Result<InstalledModule, &'stat
     })
 }
 
-/// Reads the install folder `path`: the modules that pass, in name order, and the folders that were skipped.
+/// Reads the install folder `root` (named `path`): the modules that pass, in name order, and the folders that were skipped.
 ///
 /// # Errors
-/// The [`Cause`] of the root itself (missing, a link, another owner, writable by others).
-pub(crate) fn scan(path: &Path) -> Result<(Vec<InstalledModule>, Vec<Skipped>), Cause> {
-    let root = Folder::open_root(path)?;
+/// The [`Cause`] of the root itself (not readable).
+pub(crate) fn scan(
+    root: &Folder,
+    path: &Path,
+) -> Result<(Vec<InstalledModule>, Vec<Skipped>), Cause> {
     let mut modules = Vec::new();
     let mut skipped = Vec::new();
     for name in root.names()? {
-        match one(&root, path, &name) {
+        match one(root, path, &name) {
             Ok(module) => modules.push(module),
             Err(cause) => skipped.push(Skipped {
                 folder: name,

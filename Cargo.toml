@@ -24,6 +24,8 @@ fs-core-registry = { version = "0.1.0", registry = "freesynergy" }
 capnp = "0.27"
 # The package data of a module (`module.toml`, `forms.toml`): external configuration files are TOML.
 toml = { version = "0.8", default-features = false, features = ["parse"] }
+# The command declarations of a module (`catalog/commands.json`): external data files are JSON, read strictly.
+serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -160,7 +160,8 @@ impl Folder {
     }
 
     fn file(&self, name: &str) -> Result<(File, std::fs::Metadata), Cause> {
-        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        // NONBLOCK: opening a pipe someone put in place of the file must not wait for a writer; it is then refused as not a plain file.
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
         let handle = openat(&self.handle, name, flags, Mode::empty())
             .map_err(|e| refusal(e, Cause::NotAFile))?;
         let file = File::from(handle);

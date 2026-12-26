@@ -56,6 +56,13 @@ name = "fs-core-code"
 version = "0.1.0"
 
 [[package]]
+name = "fs-core-command"
+version = "0.1.0"
+dependencies = [
+ "fs-core-value",
+]
+
+[[package]]
 name = "fs-core-connector"
 version = "0.1.0"
 dependencies = [
@@ -69,6 +76,7 @@ name = "fs-core-contract"
 version = "0.1.0"
 dependencies = [
  "capnp",
+ "fs-core-command",
  "fs-core-value",
 ]
 
@@ -84,6 +92,7 @@ dependencies = [
  "fs-core-value",
  "libc",
  "rustix",
+ "serde_json",
  "tempfile",
  "toml",
 ]
@@ -145,6 +154,12 @@ checksum = "63dd64ed620602c31575791a8799dec37451f7787ac6c191be72d74719caa4b4"
 dependencies = [
  "serde",
 ]
+
+[[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "libc"
@@ -235,6 +250,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.157"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -363,6 +391,12 @@ checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[patch.unused]]
 name = "fs-core-time"

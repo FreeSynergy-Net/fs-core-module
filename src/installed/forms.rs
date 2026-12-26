@@ -53,3 +53,21 @@ impl Installed {
         folder.read(FORMS, MAX_FILE).map_err(FormsRefusal::Folder)
     }
 }
+
+impl Installed {
+    /// The bytes of the plain file `file` inside `module`, below the sub folders `path` (each opened without following a link and judged on
+    /// the open handle), at most `max` bytes.
+    pub(crate) fn read_in_module(
+        &self,
+        module: &ModuleName,
+        path: &[&str],
+        file: &str,
+        max: u64,
+    ) -> Result<Vec<u8>, Cause> {
+        let mut folder = Folder::open_root(self.root())?.sub(module.as_str())?;
+        for part in path {
+            folder = folder.sub(part)?;
+        }
+        folder.read(file, max)
+    }
+}

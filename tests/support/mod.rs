@@ -18,7 +18,7 @@ use std::time::Duration;
 use capnp::message::Builder;
 use fs_core_connector::frame::FrameError;
 use fs_core_connector::{
-    Accepted, Answer, Audit, Checker, ConnectionFacts, Handler, RealPeers, Signed, accept, serve,
+    Accepted, Answer, Audit, Checker, ConnectionFacts, Handler, Signed, accept, serve,
 };
 use fs_core_contract::module_capnp::module::hello_results;
 use fs_core_contract::{Answer as Wire, Word, encode_answer, split_call};
@@ -97,7 +97,7 @@ impl Audit for Quiet {
 
 /// Serves one connection of the fake service on `stream` (any end of a socket pair, or an accepted socket).
 pub fn serve_one(stream: UnixStream, behaviour: &Behaviour, delay: Duration) {
-    let accepted: Accepted = accept(&stream, &RealPeers).unwrap();
+    let accepted: Accepted = accept(&stream, fs_core_os::this_node()).unwrap();
     std::thread::sleep(delay);
     let mut stream = stream;
     let _ = serve(

@@ -4,7 +4,7 @@
 //! the handle (`/proc/self/fd/N/<name>.sock`), so a path swapped for a link after the check cannot send a connect elsewhere. The path
 //! handed to a service to listen on is the real path (a started process cannot take the handle); that one step stays path-based.
 
-use std::os::fd::{AsRawFd as _, OwnedFd};
+use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,7 @@ const MAX_SOCKET_PATH: usize = 100;
 
 /// An open private socket folder.
 pub(super) struct SocketDir {
-    handle: OwnedFd,
+    handle: fs_core_os::PrivateFolder,
     path: PathBuf,
 }
 
@@ -34,10 +34,13 @@ impl SocketDir {
         if create && !path.exists() {
             let _ = std::fs::DirBuilder::new().mode(0o700).create(&path);
         }
-        match fs_core_os::open_private_dir(&path) {
+        match fs_core_os::this_node().private_folder().open_private(&path) {
             Ok(handle) => Ok(Some(Self { handle, path })),
-            Err(fs_core_os::PrivateDirRefusal::Unreadable(std::io::ErrorKind::NotFound))
-                if !create =>
+            // The folder is not there: only a path that is really absent is "nothing running"; any other refusal is an error.
+            Err(fs_core_os::Refusal::Refused(fs_core_os::RefusedReason::Unlookable))
+                if !create
+                    && std::fs::symlink_metadata(&path)
+                        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) =>
             {
                 Ok(None)
             }
@@ -62,7 +65,7 @@ impl SocketDir {
         if cfg!(target_os = "linux") {
             PathBuf::from(format!(
                 "/proc/self/fd/{}/{name}.sock",
-                self.handle.as_raw_fd()
+                self.handle.handle().as_raw_fd()
             ))
         } else {
             self.path.join(format!("{name}.sock"))

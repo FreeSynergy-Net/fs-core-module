@@ -3,7 +3,7 @@
 //! Pattern: Command + Guard - `stop` is one word of the host; what runs behind it is told to end (never forced first). A service found
 //! behind the socket is signalled only when (1) the socket folder is the private one, opened as a handle, (2) the peer runs as this user,
 //! (3) the process is held by a pidfd BEFORE it is measured a second time and the two measurements are equal (a reused process id has
-//! another start time), and (4) the image of THAT pidfd (`fs_core_os::process_image`) is the installed service file of the module; the
+//! another start time), and (4) the image of THAT pidfd (`this_node().process_image().image_of`) is the installed service file of the module; the
 //! signal goes through the same pidfd.
 
 use std::os::unix::net::UnixStream;
@@ -59,8 +59,11 @@ impl ModuleHost {
         let Ok(stream) = UnixStream::connect(dir.through_handle(name)) else {
             return Ok(Stopped::NotRunning);
         };
-        let first = fs_core_os::peer_facts(&stream).map_err(|_| StopError::Peer)?;
-        if !fs_core_os::same_user(&first) {
+        let node = fs_core_os::this_node();
+        let end = std::os::fd::AsFd::as_fd(&stream);
+        let first = node.peer().peer_of(end).map_err(|_| StopError::Peer)?;
+        // An answer that cannot be given on this family (away) is as good as a refusal: not the same user.
+        if !node.peer().is_same_user(&first).unwrap_or(false) {
             return Err(StopError::Peer);
         }
         let installed = self.installed();
@@ -69,7 +72,7 @@ impl ModuleHost {
             .starter
             .hold(first.pid)
             .map_err(|_| StopError::Changed)?;
-        let second = fs_core_os::peer_facts(&stream).map_err(|_| StopError::Changed)?;
+        let second = node.peer().peer_of(end).map_err(|_| StopError::Changed)?;
         if second != first {
             return Err(StopError::Changed);
         }

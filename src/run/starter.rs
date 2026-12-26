@@ -151,7 +151,9 @@ struct Pidfd(std::os::fd::OwnedFd);
 impl Held for Pidfd {
     #[cfg(target_os = "linux")]
     fn image(&self) -> io::Result<Image> {
-        let image = fs_core_os::process_image(&self.0)
+        let image = fs_core_os::this_node()
+            .process_image()
+            .image_of(std::os::fd::AsFd::as_fd(&self.0))
             .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?;
         Ok(Image {
             path: image.path,

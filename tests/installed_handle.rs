@@ -117,3 +117,58 @@ fn h7_a_duplicate_stays_usable_after_the_host_is_dropped() {
     let meta = File::from(own).metadata().unwrap();
     assert!(meta.is_dir());
 }
+
+const FORMS_A: &str = "[[form]]\nname = \"alpha\"\nversion = \"1.0.0\"\n";
+const FORMS_B: &str = "[[form]]\nname = \"beta\"\nversion = \"1.0.0\"\n";
+
+fn commands(capability: &str) -> String {
+    format!(
+        r#"{{ "commands": [ {{ "capability": "{capability}", "object": "Workflow", "activity": "View" }} ] }}"#
+    )
+}
+
+/// A folder `home/name` with one module `workflow` that has forms and a command declaration.
+fn made(home: &Path, name: &str, forms: &str, capability: &str) -> std::path::PathBuf {
+    let root = home.join(name);
+    std::fs::create_dir(&root).unwrap();
+    let module = module(&root, "workflow", "1.0.0", Some(forms));
+    std::fs::create_dir(module.join("catalog")).unwrap();
+    std::fs::write(module.join("catalog/commands.json"), commands(capability)).unwrap();
+    root
+}
+
+/// H-8: after the folder is replaced at the same path, the forms and the command declarations still answer from the opened folder.
+#[test]
+fn h8_a_replaced_folder_is_never_read_by_its_path() {
+    use fs_core_module::declaration::CommandDeclarations as _;
+    use fs_core_value::{CheckedName as _, CommandWord, ModuleName};
+    let home = scratch();
+    let first = made(home.path(), "install", FORMS_A, "workflow.alpha");
+    let installed = Installed::open_handle(&first, handle(&first), 1).unwrap();
+    std::fs::rename(&first, home.path().join("moved")).unwrap();
+    let other = made(home.path(), "other", FORMS_B, "workflow.beta");
+    std::fs::rename(&other, &first).unwrap();
+    let name = ModuleName::parse("workflow").unwrap();
+    let forms = installed.declared_forms(&name).unwrap();
+    assert_eq!(forms.len(), 1);
+    assert_eq!(forms[0].name, "alpha");
+    assert_eq!(installed.forms_text(&name).unwrap(), FORMS_A.as_bytes());
+    let alpha = CommandWord::parse("alpha").unwrap();
+    let beta = CommandWord::parse("beta").unwrap();
+    assert!(installed.declaration(&name, &alpha).is_some());
+    assert!(installed.declaration(&name, &beta).is_none());
+}
+
+/// H-9: the path form still works: it reads the forms and the declarations of the folder at its path.
+#[test]
+fn h9_the_path_form_still_reads_forms_and_declarations() {
+    use fs_core_module::declaration::CommandDeclarations as _;
+    use fs_core_value::{CheckedName as _, CommandWord, ModuleName};
+    let home = scratch();
+    let root = made(home.path(), "install", FORMS_A, "workflow.alpha");
+    let installed = Installed::open(&root, 1).unwrap();
+    let name = ModuleName::parse("workflow").unwrap();
+    assert_eq!(installed.forms_text(&name).unwrap(), FORMS_A.as_bytes());
+    let alpha = CommandWord::parse("alpha").unwrap();
+    assert!(installed.declaration(&name, &alpha).is_some());
+}

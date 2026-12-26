@@ -1,8 +1,8 @@
 //! The installed list answers the declaration question from the module's folder.
 //!
-//! Pattern: Adapter - [`Installed`] implements the port [`CommandDeclarations`]; every call opens the install folder, the module folder and
-//! the `catalog` folder again through the trusted open (no link followed, owner and mode judged on the open handle, plain file only,
-//! at most [`MAX_FILE`] bytes).
+//! Pattern: Adapter - [`Installed`] implements the port [`CommandDeclarations`]; every call reads through the one handle of the install
+//! folder, then opens the module folder and the `catalog` folder through the trusted open (no link followed, owner and mode judged on
+//! the open handle, plain file only, at most [`MAX_FILE`] bytes).
 
 use fs_core_value::{CommandWord, ModuleName};
 

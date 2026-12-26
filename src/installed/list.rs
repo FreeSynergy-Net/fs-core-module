@@ -137,6 +137,11 @@ impl Installed {
         Ok(me)
     }
 
+    /// The one handle of the install folder, judged when this list was made; every read goes through it.
+    pub(super) fn folder(&self) -> &Folder {
+        &self.handle
+    }
+
     /// Reads the folder again; the list, its revision, its log and the live view follow. Answers how many entries were added, removed
     /// or replaced (a module whose version or files changed is replaced). An entry the registry refuses is never lost silently: it is in
     /// [`Installed::skipped`] with the registry's refusal code as its cause.

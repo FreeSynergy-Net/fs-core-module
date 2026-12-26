@@ -1,6 +1,6 @@
 //! The forms a module declares, read from its package data in the install folder.
 //!
-//! Pattern: Reader - every call opens the folder again through the trusted open and parses the file strictly; nothing is cached, so a
+//! Pattern: Reader - every call reads through the one handle of the install folder and parses the file strictly; nothing is cached, so a
 //! replaced package is seen at once.
 
 use fs_core_value::{CheckedName as _, ModuleName};
@@ -8,7 +8,7 @@ use fs_core_value::{CheckedName as _, ModuleName};
 use super::list::Installed;
 use super::package::{DeclaredForm, MAX_FILE, PackageRefusal, read_forms};
 use super::scan::FORMS;
-use super::trusted::{Cause, Folder};
+use super::trusted::Cause;
 
 /// Why the declared forms of a module were not given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,8 +32,10 @@ impl Installed {
         if module.forms_file.is_none() {
             return Ok(Vec::new());
         }
-        let root = Folder::open_root(self.root()).map_err(FormsRefusal::Folder)?;
-        let folder = root.sub(name.as_str()).map_err(FormsRefusal::Folder)?;
+        let folder = self
+            .folder()
+            .sub(name.as_str())
+            .map_err(FormsRefusal::Folder)?;
         let bytes = folder.read(FORMS, MAX_FILE).map_err(FormsRefusal::Folder)?;
         read_forms(&bytes).map_err(FormsRefusal::Package)
     }
@@ -48,8 +50,10 @@ impl Installed {
         if module.forms_file.is_none() {
             return Ok(Vec::new());
         }
-        let root = Folder::open_root(self.root()).map_err(FormsRefusal::Folder)?;
-        let folder = root.sub(name.as_str()).map_err(FormsRefusal::Folder)?;
+        let folder = self
+            .folder()
+            .sub(name.as_str())
+            .map_err(FormsRefusal::Folder)?;
         folder.read(FORMS, MAX_FILE).map_err(FormsRefusal::Folder)
     }
 }
@@ -64,7 +68,7 @@ impl Installed {
         file: &str,
         max: u64,
     ) -> Result<Vec<u8>, Cause> {
-        let mut folder = Folder::open_root(self.root())?.sub(module.as_str())?;
+        let mut folder = self.folder().sub(module.as_str())?;
         for part in path {
             folder = folder.sub(part)?;
         }

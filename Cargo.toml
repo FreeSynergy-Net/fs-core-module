@@ -20,6 +20,10 @@ fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 fs-core-value = { version = "0.1.0", registry = "freesynergy" }
 # The registry pattern the installed list is built on: revision, entry log, write rule, live view.
 fs-core-registry = { version = "0.1.0", registry = "freesynergy" }
+# The program file format (`program.toml`): the program names a package declares.
+fs-core-format-program-file = { version = "0.1.0", registry = "freesynergy" }
+# The one-line escape for every string that came from a package.
+fs-core-format = { version = "0.1.0", registry = "freesynergy" }
 # The hello message of the module contract.
 capnp = "0.27"
 # The package data of a module (`module.toml`, `forms.toml`): external configuration files are TOML.

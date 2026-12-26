@@ -1,7 +1,7 @@
 //! When it is fair to act: the package transaction is over, the file stayed as it is, and (for the own window) the person is calm.
 //!
 //! Pattern: Strategy (`Transaction`: is a package manager at work; `Calm`: is it fine to end the window) + State (`Settle`: the
-//! same new file for long enough). ADR 0069 section 1: restart only when the package transaction is done (file stable, lock of
+//! same new file for long enough). Restart only when the package transaction is done (file stable, lock of
 //! dnf/apt free), else the window starts half updated.
 
 use std::path::PathBuf;
@@ -20,14 +20,14 @@ pub trait Transaction: Send {
 
 /// Pattern: Strategy – is the person calm enough that the own window may end?
 ///
-/// Is it fine to end the own window now (the rest rule of ADR 0069 addendum, item 5: no input focus, no modal, nothing running)?
+/// Is it fine to end the own window now (the rest rule: no input focus, no modal, nothing running)?
 pub trait Calm: Send {
     /// `true` when the person is calm. The host has no such signal yet: see [`NoSignal`].
     fn calm(&self) -> bool;
 }
 
 /// The host has no signal of the window for "calm" yet: never calm, so the own window is never ended behind a person's back
-/// (the update then comes at the next start, ADR 0069 item 5: no forced restart). A card asks for the signal.
+/// (the update then comes at the next start, no forced restart). A card asks for the signal.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoSignal;
 

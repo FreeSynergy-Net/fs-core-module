@@ -17,7 +17,7 @@ pub struct Stamp {
 }
 
 impl Stamp {
-    /// The stamp of the file `path` points to (a link is followed: the package manager replaces the target, ADR 0069 path A);
+    /// The stamp of the file `path` points to (a link is followed: the package manager replaces the target);
     /// `None` when it is not there or not a file.
     #[must_use]
     pub fn of(path: &Path) -> Option<Self> {

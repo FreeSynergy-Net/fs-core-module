@@ -3,7 +3,7 @@
 //! Pattern: Memento (the last run writes its state, the next start reads and says it) + Value object (`Said`). A panic or a signal skips
 //! `after_end` (see `shell::around_window`): so the file is written at the START as "running" and removed at a clean end; one that
 //! is still there at the next start is a crash. The file is a few `key=value` lines in the state folder of the person, not data of
-//! the person: it moves into the database (F10) with the session (SB-12), a card says so.
+//! the person: it moves into the database with the session, a card says so.
 
 use std::fs;
 use std::io;

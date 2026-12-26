@@ -1,4 +1,4 @@
-//! The update hook of the module host (UPD-4, ENTSCHEID-update section 4; ADR 0069 path A): the host notices that its own file or the
+//! The update hook of the module host (the package manager replaces the file): the host notices that its own file or the
 //! `service` of a module was replaced by a package manager, asks the old one to save (heartbeat `save`), ends it, and lets the new one
 //! start; it checks how the last run ended and says it at the next start. It draws nothing: it says lines with stable codes (the shell
 //! turns them into the status line).
@@ -12,9 +12,8 @@
 //! through the traits, so the crate holds no process start and no socket.
 //!
 //! What is there and what is not (said, never silent): the own window is NOT ended without a calm signal of the window (none yet:
-//! `NoSignal`), so the new own file runs at the next start (ADR 0069 item 5); modules are ended after `save`. Without `fs-session`
-//! (SB-12) a restart cannot restore the session: `update-session-not-restored` at the next start. The source of updates (UPD-3,
-//! `fs-update`) is not here: the hook reacts to a replaced file, it does not fetch.
+//! `NoSignal`), so the new own file runs at the next start (no forced restart); modules are ended after `save`. Without `fs-session`
+//! (the session crate) a restart cannot restore the session: `update-session-not-restored` at the next start. The source of updates (`fs-update`) is not here: the hook reacts to a replaced file, it does not fetch.
 
 mod hook;
 mod marker;

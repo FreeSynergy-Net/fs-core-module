@@ -37,7 +37,7 @@ fn wait_for(path: &std::path::Path) -> String {
     panic!("the service wrote nothing to {}", path.display());
 }
 
-/// P-1: the service gets `--socket <path>` and ONLY the named environment variables (K1): no PATH, no HOME, nothing else of ours.
+/// P-1: the service gets `--socket <path>` and ONLY the named environment variables: no PATH, no HOME, nothing else of ours.
 #[test]
 fn p1_the_service_gets_only_the_named_environment() {
     let dir = scratch();
@@ -79,7 +79,7 @@ fn p2_the_default_environment_is_a_short_named_list() {
     );
 }
 
-/// P-3 (K2): a running process is held by a pidfd and ended through the handle; a process id that no longer exists cannot be held.
+/// P-3: a running process is held by a pidfd and ended through the handle; a process id that no longer exists cannot be held.
 #[cfg(target_os = "linux")]
 #[test]
 fn p3_a_process_is_held_by_a_pidfd_and_ended_through_it() {

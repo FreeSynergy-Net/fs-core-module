@@ -38,6 +38,8 @@ pub struct Behaviour {
     pub first_hello_delay: Duration,
     /// Answers `hello` with bytes that are no answer.
     pub garbage: bool,
+    /// Answers `hello` with a valid message and one byte more.
+    pub trailing: bool,
 }
 
 impl Default for Behaviour {
@@ -45,6 +47,7 @@ impl Default for Behaviour {
         Self {
             level: 1,
             provider: "fake",
+            trailing: false,
             first_hello_delay: Duration::ZERO,
             garbage: false,
         }
@@ -83,6 +86,9 @@ impl Handler<()> for Hello {
         }
         let mut bytes = Vec::new();
         capnp::serialize::write_message(&mut bytes, &message).unwrap();
+        if self.0.trailing {
+            bytes.push(0);
+        }
         Answer::Body(encode_answer(Wire::Ok(&bytes)))
     }
 }

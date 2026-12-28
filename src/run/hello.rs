@@ -67,12 +67,29 @@ fn params() -> Vec<u8> {
     bytes
 }
 
+/// The longest provider name the host takes.
+const PROVIDER_MAX: usize = 64;
+
+/// A provider is a short name (letters, digits, `-`, `_`, `.`): the text of a module is never put into a log or the UI unchecked.
+fn provider_is_name(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= PROVIDER_MAX
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
 fn said(body: &[u8]) -> Result<(u32, String), EnsureError> {
     let Ok(Answer::Ok(message)) = split_answer(body) else {
         return Err(EnsureError::BadAnswer);
     };
-    let reader = capnp::serialize::read_message(&mut &message[..], ReaderOptions::new())
+    let mut rest = message;
+    let reader = capnp::serialize::read_message(&mut rest, ReaderOptions::new())
         .map_err(|_| EnsureError::BadAnswer)?;
+    // bytes after the one message are no answer of this contract
+    if !rest.is_empty() {
+        return Err(EnsureError::BadAnswer);
+    }
     let root = reader
         .get_root::<hello_results::Reader<'_>>()
         .map_err(|_| EnsureError::BadAnswer)?;
@@ -81,6 +98,9 @@ fn said(body: &[u8]) -> Result<(u32, String), EnsureError> {
         .ok()
         .and_then(|t| t.to_str().ok())
         .ok_or(EnsureError::BadAnswer)?;
+    if !provider_is_name(provider) {
+        return Err(EnsureError::BadAnswer);
+    }
     Ok((root.get_level(), provider.to_owned()))
 }
 

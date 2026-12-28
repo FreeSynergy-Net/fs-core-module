@@ -171,6 +171,40 @@ fn r19_the_handshake_over_another_transport() {
     );
 }
 
+/// R-20: a provider text that is no short name, and bytes after the message, are no answer.
+#[test]
+fn r20_a_provider_that_is_no_name_and_trailing_bytes_are_refused() {
+    let long: &'static str = Box::leak("x".repeat(65).into_boxed_str());
+    let pair = |behaviour: Behaviour| {
+        let (mine, theirs) = UnixStream::pair().unwrap();
+        std::thread::spawn(move || serve_one(theirs, &behaviour, Duration::ZERO));
+        mine
+    };
+    for behaviour in [
+        Behaviour {
+            provider: "bad name\n",
+            ..Behaviour::default()
+        },
+        Behaviour {
+            provider: long,
+            ..Behaviour::default()
+        },
+        Behaviour {
+            provider: "",
+            ..Behaviour::default()
+        },
+        Behaviour {
+            trailing: true,
+            ..Behaviour::default()
+        },
+    ] {
+        assert_eq!(
+            handshake(pair(behaviour), &name("tasks"), &Stamper, Levels::default()).err(),
+            Some(EnsureError::BadAnswer)
+        );
+    }
+}
+
 /// R-18: the words of the refusals are stable.
 #[test]
 fn r18_the_refusal_words_are_stable() {

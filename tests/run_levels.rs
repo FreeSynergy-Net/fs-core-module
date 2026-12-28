@@ -6,6 +6,7 @@
 
 mod support;
 
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -125,6 +126,48 @@ fn r17_the_handshake_over_a_socket_pair() {
     assert_eq!(
         handshake(pair(1), &name("tasks"), &WrongStamp, Levels::default()).err(),
         Some(EnsureError::Refused)
+    );
+}
+
+/// Any transport that reads and writes, as the in-process link of a linked module is: the same gate, the same stamp.
+struct Wrapped(UnixStream);
+
+impl Read for Wrapped {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buffer)
+    }
+}
+
+impl Write for Wrapped {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// R-19: the handshake takes any `Read + Write` transport and judges the levels the same way.
+#[test]
+fn r19_the_handshake_over_another_transport() {
+    let pair = |level| {
+        let (mine, theirs) = UnixStream::pair().unwrap();
+        let behaviour = Behaviour {
+            level,
+            ..Behaviour::default()
+        };
+        std::thread::spawn(move || serve_one(theirs, &behaviour, Duration::ZERO));
+        Wrapped(mine)
+    };
+    let ok = handshake(pair(1), &name("tasks"), &Stamper, Levels::default()).unwrap();
+    assert_eq!((ok.level, ok.provider.as_str()), (1, "fake"));
+    assert_eq!(
+        handshake(pair(2), &name("tasks"), &Stamper, Levels::default()).err(),
+        Some(EnsureError::VersionTooNew {
+            said: 2,
+            maximum: 1
+        })
     );
 }
 

@@ -4,6 +4,7 @@
 //! the stamp comes from a [`Mint`] the caller gives (the door in production, a fake in tests). A step that may pass with time (a service
 //! that listens but does not answer yet) is a retry; every other failure is final.
 
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 
 use capnp::message::{Builder, ReaderOptions};
@@ -38,10 +39,11 @@ impl Default for Levels {
     }
 }
 
-/// A connected module: the client after its `hello`, and what the module said.
-pub struct Connected {
+/// A connected module: the client after its `hello`, and what the module said. `S` is the transport: a socket for a separate module,
+/// the in-process link for a linked one (one contract, only the transport differs).
+pub struct Connected<S: Read + Write = UnixStream> {
     /// The connection to the module service.
-    pub client: Client<UnixStream>,
+    pub client: Client<S>,
     /// The level the module said.
     pub level: u32,
     /// Who the module says it is (`fake` for example data).
@@ -82,19 +84,16 @@ fn said(body: &[u8]) -> Result<(u32, String), EnsureError> {
     Ok((root.get_level(), provider.to_owned()))
 }
 
-/// Says `hello` on `stream` (its read timeout is the caller's): the level of the module must lie within `levels`. With `call`, the read
-/// timeout of the stream is set to it once the module answered (the bound of every later call on the returned client).
+/// Says `hello` on `stream`: the level of the module must lie within `levels`. Any transport the connector's client takes.
 ///
 /// # Errors
 /// [`Attempt::Retry`] while the service is not ready; [`Attempt::Final`] with the refusal otherwise.
-pub(super) fn hello(
-    stream: UnixStream,
+pub(super) fn hello_on<S: Read + Write>(
+    stream: S,
     module: &ModuleName,
     mint: &dyn Mint,
     levels: Levels,
-    call: Option<std::time::Duration>,
-) -> Result<Connected, Attempt> {
-    let control = stream.try_clone().ok();
+) -> Result<Connected<S>, Attempt> {
     let mut client = match Client::connect(stream) {
         Ok(client) => client,
         Err(CallError::Frame(_)) => return Err(Attempt::Retry),
@@ -122,9 +121,6 @@ pub(super) fn hello(
             maximum: levels.maximum,
         }));
     }
-    if let (Some(control), Some(call)) = (control, call) {
-        let _ = control.set_read_timeout(Some(call));
-    }
     Ok(Connected {
         client,
         level,
@@ -132,17 +128,38 @@ pub(super) fn hello(
     })
 }
 
-/// One `hello` on a connected stream, without a wait: a service that is not ready is [`EnsureError::Unreachable`] (cold wait).
+/// Says `hello` on a socket (its read timeout is the caller's): with `call`, the read timeout of the socket is set to it once the
+/// module answered (the bound of every later call on the returned client).
 ///
 /// # Errors
-/// [`EnsureError`].
-pub fn handshake(
+/// As [`hello_on`].
+pub(super) fn hello(
     stream: UnixStream,
     module: &ModuleName,
     mint: &dyn Mint,
     levels: Levels,
-) -> Result<Connected, EnsureError> {
-    hello(stream, module, mint, levels, None).map_err(|attempt| match attempt {
+    call: Option<std::time::Duration>,
+) -> Result<Connected, Attempt> {
+    let control = stream.try_clone().ok();
+    let connected = hello_on(stream, module, mint, levels)?;
+    if let (Some(control), Some(call)) = (control, call) {
+        let _ = control.set_read_timeout(Some(call));
+    }
+    Ok(connected)
+}
+
+/// One `hello` on a connected stream, without a wait: a service that is not ready is [`EnsureError::Unreachable`] (cold wait). The
+/// stream is a socket or the in-process link of a linked module: the levels are judged the same way.
+///
+/// # Errors
+/// [`EnsureError`].
+pub fn handshake<S: Read + Write>(
+    stream: S,
+    module: &ModuleName,
+    mint: &dyn Mint,
+    levels: Levels,
+) -> Result<Connected<S>, EnsureError> {
+    hello_on(stream, module, mint, levels).map_err(|attempt| match attempt {
         Attempt::Retry => EnsureError::Unreachable(super::Why::ColdWait),
         Attempt::Final(error) => error,
     })

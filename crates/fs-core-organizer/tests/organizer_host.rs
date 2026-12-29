@@ -20,9 +20,9 @@ fn boxed(key: &str, needs: &[&str], level: u32) -> Box<dyn Serves<()>> {
     Box::new(module(key, needs, level))
 }
 
-fn start(makers: Vec<Box<dyn Serves<()>>>) -> Result<LinkedHost, HostRefused> {
+fn start(organizers: Vec<Box<dyn Serves<()>>>) -> Result<LinkedHost, HostRefused> {
     LinkedHost::start(
-        makers,
+        organizers,
         &folder,
         &|| Rule,
         &|| Box::new(Quiet),
@@ -32,7 +32,7 @@ fn start(makers: Vec<Box<dyn Serves<()>>>) -> Result<LinkedHost, HostRefused> {
 }
 
 #[test]
-fn maker_host_starts_the_set_in_needs_order_and_keeps_the_levels() {
+fn organizer_host_starts_the_set_in_needs_order_and_keeps_the_levels() {
     let host = start(vec![
         boxed("packages", &["person"], 1),
         boxed("person", &[], 1),
@@ -46,7 +46,7 @@ fn maker_host_starts_the_set_in_needs_order_and_keeps_the_levels() {
 }
 
 #[test]
-fn maker_host_one_refused_level_stops_the_whole_set() {
+fn organizer_host_one_refused_level_stops_the_whole_set() {
     let refused = start(vec![
         boxed("person", &[], 1),
         boxed("packages", &["person"], 0),
@@ -67,7 +67,7 @@ fn maker_host_one_refused_level_stops_the_whole_set() {
 }
 
 #[test]
-fn maker_host_a_set_without_order_starts_nothing() {
+fn organizer_host_a_set_without_order_starts_nothing() {
     let refused = start(vec![boxed("one", &["two"], 1), boxed("two", &["one"], 1)])
         .err()
         .unwrap();
@@ -75,7 +75,7 @@ fn maker_host_a_set_without_order_starts_nothing() {
 }
 
 #[test]
-fn maker_host_a_module_is_reached_through_its_client() {
+fn organizer_host_a_module_is_reached_through_its_client() {
     let mut host = start(vec![boxed("person", &[], 1)]).unwrap();
     assert!(host.client(&name("person")).is_some());
     assert!(host.client(&name("nobody")).is_none());

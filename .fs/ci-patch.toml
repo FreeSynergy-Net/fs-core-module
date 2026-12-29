@@ -1,4 +1,4 @@
-# CI patch by sha (tool step for a branch; NEVER on a landing head): registry 0.4.0, fs-core-os with the link bounds and the Send + Sync node (unreviewed/c9-node-sync), the Unix family with the bounds (unreviewed/c9-unix-bounds), fs-connection-local, the format line.
+# CI patch by sha (tool step for a branch; NEVER on a landing head): registry 0.4.0, fs-core-os with the connect side, the link bounds and the Send + Sync parts (unreviewed/c9-node-sync), the Unix family with connect and the bounds (unreviewed/c9-unix-bounds), fs-connection-local, the format line.
 [registries.freesynergy]
 index = "https://github.com/FreeSynergy-Net/fs-crates"
 
@@ -52,5 +52,5 @@ fs-object-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-object-short
 # The connection crates after the retirement of fs-core-connector (C8 head c8-stamp3) and the Link contract on fs-core-os main.
 fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
 fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
-fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "f5914a035a45e2a23eb775079b23b10edc484095" }
-fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "b2dd30f200b72864739202ef913a1814a696d7ef" }
+fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "cbc7640648191fbb6ef19dcd80a07c6d1ed92c1b" }
+fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "88ea108b6115c53c97d0129920bb90f05fe93825" }

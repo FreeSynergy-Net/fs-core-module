@@ -5,8 +5,8 @@
 
 use std::path::PathBuf;
 
-use fs_core_connector::frame::FrameError;
-use fs_core_connector::{
+use fs_connection_local::frame::FrameError;
+use fs_connection_local::{
     Answer, Audit, CallError, Checker, Client, ConnectionFacts, Handler, Signed,
 };
 use fs_core_contract::ConnectionId;

@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fs_core_connector::{Signed, accept, serve};
+use fs_connection_local::{Signed, accept, serve};
 use fs_core_contract::names::HostName;
 use fs_core_contract::{Acting, ConnectionId, PeerFacts};
 use fs_core_door_client::DoorClient;

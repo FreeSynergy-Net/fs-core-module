@@ -3,8 +3,8 @@
 //! Pattern: Test Double - the framing and the `hello` message are the real ones; only the stamp rule is made up (the bytes are the id of
 //! the connection), because the door is another repo.
 
-use fs_core_connector::frame::FrameError;
-use fs_core_connector::{Answer, Audit, Checker, ConnectionFacts, Handler, Signed};
+use fs_connection_local::frame::FrameError;
+use fs_connection_local::{Answer, Audit, Checker, ConnectionFacts, Handler, Signed};
 use fs_core_contract::{Word, hello_answer, split_call};
 use fs_core_module::run::Mint;
 use fs_core_organizer::{OrganizeRefused, Organizer, Serves, Start};

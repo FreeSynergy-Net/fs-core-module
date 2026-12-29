@@ -12,8 +12,8 @@ publish = ["freesynergy"]
 [dependencies]
 # The module host: the run handshake and the levels the organizer links to (the root package of this repository).
 fs-core-module = { path = "../..", version = "0.1.0", registry = "freesynergy" }
-# The connector: the client, the frames, the in-process link.
-fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
+# The connection: the client, the frames, the in-process link.
+fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
 # The OS facts: the link of a socket.
 fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 # The checked module names.

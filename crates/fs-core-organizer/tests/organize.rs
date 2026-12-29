@@ -23,7 +23,12 @@ fn name(text: &str) -> ProgramName {
 #[test]
 fn a_trait_object_starts_a_known_program_and_refuses_an_unknown_one_as_an_answer() {
     let organizer: &dyn Organize = &One;
-    let host = organizer.start(&name("calendars")).expect("a known program starts");
+    let host = organizer
+        .start(&name("calendars"))
+        .expect("a known program starts");
     assert!(host.names().is_empty());
-    assert!(matches!(organizer.start(&name("notes")), Err(StartRefused::UnknownProgram)));
+    assert!(matches!(
+        organizer.start(&name("notes")),
+        Err(StartRefused::UnknownProgram)
+    ));
 }

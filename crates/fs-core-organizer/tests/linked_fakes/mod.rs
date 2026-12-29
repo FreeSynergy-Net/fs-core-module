@@ -5,7 +5,7 @@
 
 use fs_connection_local::frame::FrameError;
 use fs_connection_local::{Answer, Audit, Checker, ConnectionFacts, Handler, Signed};
-use fs_core_contract::{Word, hello_answer, split_call};
+use fs_connection_local_contract::{Word, hello_answer, split_call};
 use fs_core_module::run::Mint;
 use fs_core_organizer::{OrganizeRefused, Organizer, Serves, Start};
 use fs_core_value::{CheckedName, ModuleName};

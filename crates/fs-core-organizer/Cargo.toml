@@ -20,13 +20,13 @@ fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 
 [dev-dependencies]
-# The contract words and the door of the real-door rows.
-fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
-fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
-fs-core-door-service = { version = "0.1.0", registry = "freesynergy" }
-# The time of the door rows and the scratch folders.
+# The contract words of the fake modules.
+fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
+# The scratch folders (and the time of the door rows when they return).
 fs-core-time = { version = "0.1.0", registry = "freesynergy" }
 tempfile = "3"
+# The Unix family for the real-socket rows.
+fs-os-unix-peer = { version = "0.1.0", registry = "freesynergy" }
 
 [lints.rust]
 missing_docs = "deny"

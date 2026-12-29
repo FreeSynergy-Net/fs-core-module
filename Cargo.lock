@@ -113,7 +113,7 @@ dependencies = [
  "capnp",
  "fs-core-command",
  "fs-core-os",
- "fs-core-time",
+ "fs-core-time 0.4.0",
  "fs-core-value",
 ]
 
@@ -178,11 +178,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-core-organizer"
+version = "0.1.0"
+dependencies = [
+ "fs-connection-local",
+ "fs-connection-local-contract",
+ "fs-core-module",
+ "fs-core-os",
+ "fs-core-time 0.1.0",
+ "fs-core-value",
+ "fs-os-unix-peer",
+ "tempfile",
+]
+
+[[package]]
 name = "fs-core-os"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-core-os?rev=f5914a035a45e2a23eb775079b23b10edc484095#f5914a035a45e2a23eb775079b23b10edc484095"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-os?rev=4ea0548e8d7d6ea356ba231490d645f88ec38ad3#4ea0548e8d7d6ea356ba231490d645f88ec38ad3"
 dependencies = [
- "fs-core-time",
+ "fs-core-time 0.4.0",
  "fs-core-value",
  "rustix",
  "sha2",
@@ -194,6 +208,12 @@ dependencies = [
 name = "fs-core-registry"
 version = "0.4.0"
 source = "git+https://github.com/FreeSynergy-Net/fs-core-registry?rev=d17fbc62628d60e324f668cc704035f4ab375ca7#d17fbc62628d60e324f668cc704035f4ab375ca7"
+
+[[package]]
+name = "fs-core-time"
+version = "0.1.0"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "035a3f99623be3e1d366cab546003483432978d95aa8e70a53e9502429c43642"
 
 [[package]]
 name = "fs-core-time"
@@ -227,10 +247,10 @@ dependencies = [
 [[package]]
 name = "fs-os-unix-peer"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-os-unix?rev=b2dd30f200b72864739202ef913a1814a696d7ef#b2dd30f200b72864739202ef913a1814a696d7ef"
+source = "git+https://github.com/FreeSynergy-Net/fs-os-unix?rev=9e2c929ac7d920cbb70672993802e103cc4b93dc#9e2c929ac7d920cbb70672993802e103cc4b93dc"
 dependencies = [
  "fs-core-os",
- "fs-core-time",
+ "fs-core-time 0.4.0",
  "fs-core-value",
  "rustix",
  "toml 1.2.3+spec-1.1.0",

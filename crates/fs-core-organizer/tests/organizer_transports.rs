@@ -44,11 +44,11 @@ fn over_a_socket(level: u32) -> Result<u32, EnsureError> {
     let handler = organizer.make(&start()).expect("the organizer makes");
     let served = std::thread::spawn(move || {
         let (stream, _) = listener.accept().expect("the host accepts");
-        let mut link = fs_core_os::local_link(stream);
+        let mut link = fs_os_unix_peer::local_link(stream);
         let accepted = accept(&link).expect("the peer is measured");
         serve(&mut link, &accepted, &Rule, &*handler, &Quiet)
     });
-    let client = fs_core_os::local_link(UnixStream::connect(&path).expect("the client connects"));
+    let client = fs_os_unix_peer::local_link(UnixStream::connect(&path).expect("the client connects"));
     let said = handshake(client, &name("tasks"), &Stamper, Levels::default())
         .map(|connected| connected.level);
     let _ = served.join();
@@ -116,11 +116,11 @@ fn callers_over_a_socket() -> (Result<Vec<u8>, CallError>, Result<Vec<u8>, CallE
         .expect("the organizer makes");
     let served = std::thread::spawn(move || {
         let (stream, _) = listener.accept().expect("the host accepts");
-        let mut link = fs_core_os::local_link(stream);
+        let mut link = fs_os_unix_peer::local_link(stream);
         let accepted = accept(&link).expect("the peer is measured");
         serve(&mut link, &accepted, &Rule, &*handler, &Quiet)
     });
-    let client = fs_core_os::local_link(UnixStream::connect(&path).expect("the client connects"));
+    let client = fs_os_unix_peer::local_link(UnixStream::connect(&path).expect("the client connects"));
     let result = callers(Client::connect(client).expect("the hello is read"));
     let _ = served.join();
     result

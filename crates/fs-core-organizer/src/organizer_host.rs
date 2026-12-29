@@ -8,8 +8,7 @@ use std::thread::JoinHandle;
 
 use fs_connection_local::frame::FrameError;
 use fs_connection_local::{Audit, Checker, Client};
-use fs_core_module::run::{Connected, EnsureError, Levels, Mint, handshake};
-use fs_core_os::Link;
+use fs_core_module::run::{Connected, EnsureError, Levels, Mint, Wire, handshake};
 use fs_core_value::{CheckedName, ModuleName};
 
 use crate::organizer_all::{LinkAllRefused, link_all};
@@ -32,7 +31,7 @@ pub enum HostRefused {
 
 struct Held {
     name: ModuleName,
-    connected: Connected<Link>,
+    connected: Connected,
     served: JoinHandle<Result<(), FrameError>>,
 }
 
@@ -108,7 +107,7 @@ impl LinkedHost {
     }
 
     /// The connection to a module, to call it.
-    pub fn client(&mut self, name: &ModuleName) -> Option<&mut Client<Link>> {
+    pub fn client(&mut self, name: &ModuleName) -> Option<&mut Client<Wire>> {
         self.held
             .iter_mut()
             .find(|h| &h.name == name)

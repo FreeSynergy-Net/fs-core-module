@@ -9,7 +9,7 @@ use fs_connection_local::frame::FrameError;
 use fs_connection_local::{
     Answer, Audit, CallError, Checker, Client, ConnectionFacts, Handler, Signed,
 };
-use fs_core_contract::ConnectionId;
+use fs_connection_local_contract::ConnectionId;
 use fs_core_organizer::{
     LinkAllRefused, LinkRefused, OrganizeRefused, Organizer, Serves, Start, link, link_all,
 };

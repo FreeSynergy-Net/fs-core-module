@@ -1,0 +1,221 @@
+//! Rows of the linked module: a maker builds the contract server, the in-process pair serves it, and the stamp of EVERY call is checked
+//! by the host's checker exactly as on a socket.
+
+#![cfg(unix)]
+
+use std::path::PathBuf;
+
+use fs_core_connector::frame::FrameError;
+use fs_core_connector::{
+    Answer, Audit, CallError, Checker, Client, ConnectionFacts, Handler, Signed,
+};
+use fs_core_contract::ConnectionId;
+use fs_core_organizer::{
+    LinkAllRefused, LinkRefused, MakeRefused, Maker, Serves, Start, link, link_all,
+};
+use fs_core_value::{CheckedName, ModuleName};
+
+struct Seen;
+
+/// The made-up rule of the rows: a stamp is the connection id then the pid of the peer.
+struct Rule;
+
+impl Checker for Rule {
+    type Verified = Seen;
+    type Reason = &'static str;
+
+    fn check(
+        &self,
+        facts: &ConnectionFacts,
+        signed: Option<&Signed>,
+    ) -> Result<Seen, &'static str> {
+        let signed = signed.ok_or("missing")?;
+        if signed.bytes.get(..16) != Some(&facts.connection.as_bytes()[..]) {
+            return Err("connection");
+        }
+        if signed.bytes.get(16..) != Some(&facts.peer.pid.to_be_bytes()[..]) {
+            return Err("peer");
+        }
+        Ok(Seen)
+    }
+}
+
+struct Echo;
+
+impl Handler<Seen> for Echo {
+    fn handle(&self, _call: &Seen, body: &[u8]) -> Answer {
+        Answer::Body(body.to_vec())
+    }
+}
+
+struct Quiet;
+
+impl Audit for Quiet {
+    fn refused(&self, _: &ConnectionFacts, _: &dyn std::fmt::Debug) {}
+    fn declined(&self, _: &ConnectionFacts, _: &str) {}
+    fn dropped(&self, _: &ConnectionFacts, _: &FrameError) {}
+}
+
+struct EchoMaker {
+    key: ModuleName,
+    none: Vec<ModuleName>,
+    refuse: bool,
+}
+
+fn echo(refuse: bool) -> EchoMaker {
+    EchoMaker {
+        key: ModuleName::parse("echo").expect("a test name is a kebab word"),
+        none: Vec::new(),
+        refuse,
+    }
+}
+
+impl Maker for EchoMaker {
+    fn key(&self) -> &ModuleName {
+        &self.key
+    }
+    fn needs(&self) -> &[ModuleName] {
+        &self.none
+    }
+}
+
+impl Serves<Seen> for EchoMaker {
+    fn make(&self, _start: &Start) -> Result<Box<dyn Handler<Seen> + Send>, MakeRefused> {
+        if self.refuse {
+            return Err(MakeRefused("declined"));
+        }
+        Ok(Box::new(Echo))
+    }
+}
+
+fn start() -> Start {
+    Start {
+        name: ModuleName::parse("echo").expect("a test name is a kebab word"),
+        folder: PathBuf::from("echo-folder"),
+    }
+}
+
+fn stamp(connection: ConnectionId, pid: u32) -> Signed {
+    let mut bytes = connection.as_bytes().to_vec();
+    bytes.extend_from_slice(&pid.to_be_bytes());
+    Signed {
+        bytes,
+        signature: [0; 64],
+    }
+}
+
+#[test]
+fn maker_link_a_stamped_call_reaches_the_made_module() {
+    let linked = link(&echo(false), &start(), Rule, Box::new(Quiet)).unwrap();
+    let mut client = Client::connect(linked.link).unwrap();
+    let ok = stamp(client.connection(), std::process::id());
+    assert_eq!(client.call(Some(ok), b"ping".to_vec()).unwrap(), b"ping");
+    drop(client);
+    assert!(linked.served.join().unwrap().is_ok());
+}
+
+#[test]
+fn maker_link_the_caller_check_is_not_skipped() {
+    let linked = link(&echo(false), &start(), Rule, Box::new(Quiet)).unwrap();
+    let mut client = Client::connect(linked.link).unwrap();
+    assert!(matches!(
+        client.call(None, b"x".to_vec()),
+        Err(CallError::Refused)
+    ));
+    let wrong_peer = stamp(client.connection(), std::process::id().wrapping_add(1));
+    assert!(matches!(
+        client.call(Some(wrong_peer), vec![]),
+        Err(CallError::Refused)
+    ));
+    let other = stamp(ConnectionId::from_bytes([0xEE; 16]), std::process::id());
+    assert!(matches!(
+        client.call(Some(other), vec![]),
+        Err(CallError::Refused)
+    ));
+    drop(client);
+    assert!(linked.served.join().unwrap().is_ok());
+}
+
+#[test]
+fn maker_link_a_maker_that_declines_links_nothing() {
+    let refused = link(&echo(true), &start(), Rule, Box::new(Quiet))
+        .err()
+        .unwrap();
+    assert!(matches!(
+        refused,
+        LinkRefused::Make(MakeRefused("declined"))
+    ));
+}
+
+fn boxed(refuse: bool, key: &str, needs: &[&str]) -> Box<dyn Serves<Seen>> {
+    Box::new(EchoMaker {
+        key: ModuleName::parse(key).expect("a test name is a kebab word"),
+        none: needs
+            .iter()
+            .map(|n| ModuleName::parse(n).expect("a test name is a kebab word"))
+            .collect(),
+        refuse,
+    })
+}
+
+fn folder(name: &ModuleName) -> PathBuf {
+    PathBuf::from(format!("{}-folder", name.as_str()))
+}
+
+#[test]
+fn maker_link_all_makes_the_modules_in_needs_order_each_on_its_own_connection() {
+    let made = link_all(
+        vec![
+            boxed(false, "packages", &["person"]),
+            boxed(false, "person", &[]),
+        ],
+        &folder,
+        &|| Rule,
+        &|| Box::new(Quiet),
+    )
+    .unwrap();
+    let names: Vec<&str> = made.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(names, ["person", "packages"]);
+    for (_, linked) in made {
+        let mut client = Client::connect(linked.link).unwrap();
+        let ok = stamp(client.connection(), std::process::id());
+        assert_eq!(client.call(Some(ok), b"hi".to_vec()).unwrap(), b"hi");
+        drop(client);
+        assert!(linked.served.join().unwrap().is_ok());
+    }
+}
+
+#[test]
+fn maker_link_all_a_module_that_declines_stops_the_set() {
+    let refused = link_all(
+        vec![
+            boxed(false, "person", &[]),
+            boxed(true, "packages", &["person"]),
+        ],
+        &folder,
+        &|| Rule,
+        &|| Box::new(Quiet),
+    )
+    .err()
+    .unwrap();
+    assert!(matches!(
+        refused,
+        LinkAllRefused::Module {
+            why: LinkRefused::Make(_),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn maker_link_all_a_set_without_order_links_nothing() {
+    let refused = link_all(
+        vec![boxed(false, "one", &["two"]), boxed(false, "two", &["one"])],
+        &folder,
+        &|| Rule,
+        &|| Box::new(Quiet),
+    )
+    .err()
+    .unwrap();
+    assert!(matches!(refused, LinkAllRefused::Order(_)));
+}

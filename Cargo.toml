@@ -9,6 +9,10 @@ rust-version = "1.95"
 repository = "https://github.com/FreeSynergy-Net/fs-core-module"
 publish = ["freesynergy"]
 
+[workspace]
+members = [".", "crates/fs-core-organizer"]
+resolver = "3"
+
 [dependencies]
 # The one command-and-module contract: the eight words, `hello` and its level.
 fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }

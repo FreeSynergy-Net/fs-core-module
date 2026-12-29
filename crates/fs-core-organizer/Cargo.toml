@@ -1,0 +1,32 @@
+[package]
+name = "fs-core-organizer"
+description = "The organizer: starts the modules of a program in order and links them to the host, once per start"
+version = "0.1.0"
+authors = ["FreeSynergy <support@freesynergy.net>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/FreeSynergy-Net/fs-core-module"
+publish = ["freesynergy"]
+
+[dependencies]
+# The module host: the run handshake and the levels the organizer links to (the root package of this repository).
+fs-core-module = { path = "../..", version = "0.1.0", registry = "freesynergy" }
+# The connector: the client, the frames, the in-process link.
+fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
+# The OS facts: the link of a socket.
+fs-core-os = { version = "0.1.0", registry = "freesynergy" }
+# The checked module names.
+fs-core-value = { version = "0.1.0", registry = "freesynergy" }
+
+[dev-dependencies]
+# The contract words and the door of the real-door rows.
+fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
+fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-core-door-service = { version = "0.1.0", registry = "freesynergy" }
+# The time of the door rows and the scratch folders.
+fs-core-time = { version = "0.1.0", registry = "freesynergy" }
+tempfile = "3"
+
+[lints.rust]
+missing_docs = "deny"

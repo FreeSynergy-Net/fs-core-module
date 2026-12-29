@@ -17,7 +17,7 @@ fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
 # The OS facts: the link of a socket.
 fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 # The checked module names.
-fs-core-value = { version = "0.1.0", registry = "freesynergy" }
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 
 [dev-dependencies]
 # The contract words and the door of the real-door rows.

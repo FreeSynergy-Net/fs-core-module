@@ -16,14 +16,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use capnp::message::Builder;
-use fs_core_connector::frame::FrameError;
-use fs_core_connector::{
+use fs_connection_local::frame::FrameError;
+use fs_connection_local::{
     Accepted, Answer, Audit, Checker, ConnectionFacts, Handler, Signed, accept, serve,
 };
-use fs_core_contract::module_capnp::module::hello_results;
-use fs_core_contract::{Answer as Wire, Word, encode_answer, split_call};
+use fs_connection_local_contract::module_capnp::module::hello_results;
+use fs_connection_local_contract::{Answer as Wire, Word, encode_answer, split_call};
 use fs_core_module::run::{Child, Held, Image, Mint, StartSpec, Starter};
 use fs_core_value::{CheckedName as _, ModuleName};
+
+/// The node of the Unix family of this build: the rows over a real socket use it.
+pub fn node() -> fs_core_module::run::Node {
+    fs_os_unix_peer::this_node()
+}
 
 pub fn name(text: &str) -> ModuleName {
     ModuleName::parse(text).unwrap()
@@ -38,6 +43,8 @@ pub struct Behaviour {
     pub first_hello_delay: Duration,
     /// Answers `hello` with bytes that are no answer.
     pub garbage: bool,
+    /// Answers `hello`, then holds every later call this long (a silent module: the bound of a call ends it).
+    pub stall_later_calls: Duration,
 }
 
 impl Default for Behaviour {
@@ -47,6 +54,7 @@ impl Default for Behaviour {
             provider: "fake",
             first_hello_delay: Duration::ZERO,
             garbage: false,
+            stall_later_calls: Duration::ZERO,
         }
     }
 }
@@ -69,9 +77,13 @@ struct Hello(Behaviour);
 
 impl Handler<()> for Hello {
     fn handle(&self, (): &(), body: &[u8]) -> Answer {
-        let Ok((Word::Hello, _)) = split_call(body) else {
+        let Ok((word, _)) = split_call(body) else {
             return Answer::Refused("word-unknown");
         };
+        if word != Word::Hello {
+            std::thread::sleep(self.0.stall_later_calls);
+            return Answer::Refused("word-unknown");
+        }
         if self.0.garbage {
             return Answer::Body(vec![9, 9]);
         }
@@ -97,7 +109,7 @@ impl Audit for Quiet {
 
 /// Serves one connection of the fake service on `stream` (any end of a socket pair, or an accepted socket).
 pub fn serve_one(stream: UnixStream, behaviour: &Behaviour, delay: Duration) {
-    let mut link = fs_core_os::local_link(stream);
+    let mut link = fs_os_unix_peer::local_link(stream);
     let accepted: Accepted = accept(&link).unwrap();
     std::thread::sleep(delay);
     let _ = serve(

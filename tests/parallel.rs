@@ -44,6 +44,7 @@ fn host_with(starter: Box<dyn Starter>) -> (ModuleHost, tempfile::TempDir) {
     std::fs::create_dir(&runtime).unwrap();
     std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700)).unwrap();
     let host = ModuleHost::new(
+        support::node(),
         Installed::open(&install, 0).unwrap(),
         starter,
         &runtime,

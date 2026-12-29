@@ -54,7 +54,7 @@ impl SocketDir {
     /// # Errors
     /// [`Why::Socket`]: the path does not fit.
     pub(super) fn real(&self, name: &ModuleName) -> Result<PathBuf, Why> {
-        let socket = self.path.join(format!("{name}.sock"));
+        let socket = self.path.join(name.as_str());
         if socket.as_os_str().len() > MAX_SOCKET_PATH {
             return Err(Why::Socket);
         }
@@ -74,4 +74,20 @@ impl SocketDir {
 /// [`Why::Socket`]: the name is not a provider name.
 pub(super) fn provider_of(name: &ModuleName) -> Result<ProviderName, Why> {
     ProviderName::parse(name.as_str()).map_err(|_| Why::Socket)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The two spellings cannot drift: every shape a module name may have becomes the provider name with the same text (the checked
+    /// constructor would refuse a shape its rules refuse, and `provider_of` would then say `Why::Socket`).
+    #[test]
+    fn a_module_name_becomes_the_provider_name_with_the_same_text() {
+        for text in ["a", "tasks", "net-tool", "a1", "x-1-y", &"a".repeat(63)] {
+            let module = ModuleName::parse(text).expect("a module name");
+            let provider = provider_of(&module).expect("a provider name");
+            assert_eq!(provider.as_str(), module.as_str());
+        }
+    }
 }

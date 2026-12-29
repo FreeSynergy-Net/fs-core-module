@@ -244,7 +244,7 @@ impl Starter for ProcessStarter {
             .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
         let fd = rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty())
             .map_err(io::Error::from)?;
-        Ok(Box::new(Pidfd(fd, std::sync::Arc::clone(&self.node))))
+        Ok(Box::new(Pidfd(fd, self.node)))
     }
 
     #[cfg(not(target_os = "linux"))]

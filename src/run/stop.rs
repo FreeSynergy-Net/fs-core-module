@@ -51,13 +51,13 @@ impl ModuleHost {
             child.end(self.limits.end_grace);
             return Ok(Stopped::Ended);
         }
-        let Some(dir) = SocketDir::open(self.node.as_ref(), &self.runtime, false)
-            .map_err(|_| StopError::Socket)?
+        let Some(dir) =
+            SocketDir::open(self.node, &self.runtime, false).map_err(|_| StopError::Socket)?
         else {
             return Ok(Stopped::NotRunning);
         };
         let provider = provider_of(name).map_err(|_| StopError::Socket)?;
-        let node = self.node.as_ref();
+        let node = self.node;
         // the family checks who owns the other end before the first byte (another owner is refused here, nobody listening is not running)
         let Ok(link) = node.link().connect(&dir.place(&provider)) else {
             return Ok(Stopped::NotRunning);

@@ -41,7 +41,7 @@ fn wait_for(path: &std::path::Path) -> String {
 #[test]
 fn p1_the_service_gets_only_the_named_environment() {
     let dir = scratch();
-    let socket = dir.path().join("tasks.sock");
+    let socket = dir.path().join("tasks");
     let spec = StartSpec {
         module: name("tasks"),
         program: script(dir.path()),
@@ -49,7 +49,7 @@ fn p1_the_service_gets_only_the_named_environment() {
     };
     // a script just written can be "text file busy": the bounded start tries again on that one error
     let mut child = start_bounded(
-        &ProcessStarter::passing(["HOME", "FS_NOT_SET_ANYWHERE"]),
+        &ProcessStarter::passing(support::node(), ["HOME", "FS_NOT_SET_ANYWHERE"]),
         &spec,
         &Limits::default(),
         &|| true,
@@ -87,7 +87,9 @@ fn p3_a_process_is_held_by_a_pidfd_and_ended_through_it() {
         .arg("30")
         .spawn()
         .unwrap();
-    let held = ProcessStarter::default().hold(child.id()).unwrap();
+    let held = ProcessStarter::passing(support::node(), fs_core_module::run::DEFAULT_ENV)
+        .hold(child.id())
+        .unwrap();
     assert!(child.try_wait().unwrap().is_none());
     // the image is asked of the handle: it is the file behind `sleep`
     let image = held.image().unwrap();
@@ -96,5 +98,9 @@ fn p3_a_process_is_held_by_a_pidfd_and_ended_through_it() {
     let status = child.wait().unwrap();
     assert!(!status.success(), "the process ended by the signal");
     // the process is reaped: its id is free, no handle can be opened for it
-    assert!(ProcessStarter::default().hold(child.id()).is_err());
+    assert!(
+        ProcessStarter::passing(support::node(), fs_core_module::run::DEFAULT_ENV)
+            .hold(child.id())
+            .is_err()
+    );
 }

@@ -22,8 +22,8 @@ use crate::installed::{Cause, Installed};
 /// The folder inside the runtime folder that holds the sockets of the services. It must be a private folder of this person.
 pub const SOCKET_FOLDER: &str = "fs-modules";
 
-/// The node of this build, passed in by the composition root (the family is chosen there, never in this crate).
-pub type Node = Arc<dyn OsNode + Send + Sync>;
+/// The node of this build, passed in by the composition root (the family is chosen there, never in this crate). A node is `Send + Sync`.
+pub type Node = &'static dyn OsNode;
 
 /// Why a dial gave no link.
 enum Dial {
@@ -104,7 +104,7 @@ impl ModuleHost {
     /// # Errors
     /// [`Why::Socket`]: the runtime folder is not absolute, the socket folder is not private, or the path is too long.
     pub fn socket_of(&self, name: &ModuleName) -> Result<PathBuf, Why> {
-        SocketDir::open(self.node.as_ref(), &self.runtime, true)?
+        SocketDir::open(self.node, &self.runtime, true)?
             .ok_or(Why::Socket)?
             .real(name)
     }
@@ -180,7 +180,7 @@ impl ModuleHost {
         // (its own connection to the same service, no second process); another module has another lock
         let lock = self.module_lock(name);
         let _one_at_a_time = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let dir = SocketDir::open(self.node.as_ref(), &self.runtime, true)
+        let dir = SocketDir::open(self.node, &self.runtime, true)
             .map_err(EnsureError::Unreachable)?
             .ok_or(EnsureError::Unreachable(Why::Socket))?;
         let socket = dir.real(name).map_err(EnsureError::Unreachable)?;

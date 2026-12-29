@@ -38,6 +38,8 @@ rustix = { version = "1", default-features = false, features = ["fs", "process",
 
 [dev-dependencies]
 tempfile = "3"
+# The node of the Unix family for the rows over a real socket (by rev in the CI patch until the crate is released); plain rows use the fakes of fs-core-os.
+fs-os-unix-peer = { version = "0.1.0", registry = "freesynergy" }
 
 [lints.rust]
 missing_docs = "deny"

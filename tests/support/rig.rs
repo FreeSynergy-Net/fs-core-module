@@ -54,6 +54,7 @@ pub fn rig_custom(how: Start, limits: Limits, as_test_binary: bool, hold_fails: 
         seen: Arc::clone(&seen),
     });
     let host = ModuleHost::new(
+        super::node(),
         Installed::open(&install, 0).unwrap(),
         starter,
         &runtime,

@@ -169,6 +169,7 @@ dependencies = [
  "fs-core-registry",
  "fs-core-value",
  "fs-format-fsp",
+ "fs-os-unix-peer",
  "libc",
  "rustix",
  "serde_json",
@@ -179,7 +180,6 @@ dependencies = [
 [[package]]
 name = "fs-core-os"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-core-os?rev=36ab0b03d8d003a7800977156d2c1192e39335a0#36ab0b03d8d003a7800977156d2c1192e39335a0"
 dependencies = [
  "fs-core-time",
  "fs-core-value",

@@ -66,6 +66,7 @@ fn host(flaky: Flaky, limits: Limits) -> (ModuleHost, tempfile::TempDir) {
     std::fs::create_dir(&runtime).unwrap();
     std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700)).unwrap();
     let host = ModuleHost::new(
+        support::node(),
         Installed::open(&install, 0).unwrap(),
         Box::new(flaky),
         &runtime,

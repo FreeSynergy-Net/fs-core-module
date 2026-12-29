@@ -30,11 +30,7 @@ fn r1_a_missing_service_is_started_once_and_says_hello() {
     assert_eq!(spec.program, rig.dir.path().join("install/tasks/service"));
     assert_eq!(
         spec.socket,
-        rig.dir
-            .path()
-            .join("run")
-            .join(SOCKET_FOLDER)
-            .join("tasks.sock")
+        rig.dir.path().join("run").join(SOCKET_FOLDER).join("tasks")
     );
 }
 
@@ -170,6 +166,7 @@ fn r14_the_socket_folder_must_be_private_and_fit() {
     std::fs::create_dir(&long).unwrap();
     std::fs::set_permissions(&long, std::fs::Permissions::from_mode(0o700)).unwrap();
     let far = ModuleHost::new(
+        support::node(),
         Installed::open(&rig.dir.path().join("install"), 0).unwrap(),
         Box::new(FakeStarter {
             hold_fails: false,
@@ -233,8 +230,8 @@ fn r20_a_process_that_cannot_be_held_is_not_signalled() {
 fn r21_a_socket_of_a_module_that_is_not_installed_is_refused() {
     let rig = rig(Start::Fails);
     let socket = rig.host.socket_of(&name("tasks")).unwrap();
-    std::fs::rename(&socket, socket.with_file_name("other.sock")).ok();
-    listen(&socket.with_file_name("other.sock"), Behaviour::default());
+    std::fs::rename(&socket, socket.with_file_name("other")).ok();
+    listen(&socket.with_file_name("other"), Behaviour::default());
     assert_eq!(rig.host.stop(&name("other")), Err(StopError::NotInstalled));
 }
 

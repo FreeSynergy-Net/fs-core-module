@@ -53,4 +53,4 @@ fs-object-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-object-short
 fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
 fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
 fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "4ea0548e8d7d6ea356ba231490d645f88ec38ad3" }
-fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "16a42aa49587a00478c49abfa7264e189a682607" }
+fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "9e2c929ac7d920cbb70672993802e103cc4b93dc" }

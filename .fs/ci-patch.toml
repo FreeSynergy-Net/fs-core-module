@@ -52,5 +52,5 @@ fs-object-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-object-short
 # The connection crates after the retirement of fs-core-connector (C8 head c8-stamp3) and the Link contract on fs-core-os main.
 fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
 fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
-fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "cbc7640648191fbb6ef19dcd80a07c6d1ed92c1b" }
+fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "4ea0548e8d7d6ea356ba231490d645f88ec38ad3" }
 fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "88ea108b6115c53c97d0129920bb90f05fe93825" }

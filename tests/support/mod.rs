@@ -4,9 +4,11 @@
 //! up (the stamp bytes are the id of the connection), because the door is another repo.
 
 #![cfg(unix)]
-#![allow(dead_code)]
+#![allow(dead_code, unused_imports)]
 
 pub mod rig;
+pub mod stamps;
+pub use stamps::{NoStamp, Stamper, WrongStamp};
 
 use std::io;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -143,39 +145,6 @@ pub fn listen(socket: &Path, behaviour: Behaviour) {
             std::thread::spawn(move || serve_one(stream, &behaviour, delay));
         }
     });
-}
-
-/// The stamp of the fake rule: the bytes are the id of the connection.
-pub struct Stamper;
-
-impl Mint for Stamper {
-    fn mint(&self, connection: &[u8; 16], _: &ModuleName) -> Option<Signed> {
-        Some(Signed {
-            bytes: connection.to_vec(),
-            signature: [0; 64],
-        })
-    }
-}
-
-/// Gives no stamp.
-pub struct NoStamp;
-
-impl Mint for NoStamp {
-    fn mint(&self, _: &[u8; 16], _: &ModuleName) -> Option<Signed> {
-        None
-    }
-}
-
-/// Gives a stamp for another connection.
-pub struct WrongStamp;
-
-impl Mint for WrongStamp {
-    fn mint(&self, _: &[u8; 16], _: &ModuleName) -> Option<Signed> {
-        Some(Signed {
-            bytes: vec![0xEE; 16],
-            signature: [0; 64],
-        })
-    }
 }
 
 /// How the fake starter treats a start.

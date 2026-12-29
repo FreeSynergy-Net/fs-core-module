@@ -122,7 +122,13 @@ pub fn serve_one(stream: UnixStream, behaviour: &Behaviour, delay: Duration) {
 }
 
 /// A fake service on a real socket: it listens on `socket`; every connection is served on a thread of its own.
+///
+/// Like the listen of the family for a real service: a socket file nobody answers on is a stale one and is replaced (the host does not
+/// remove files by path, the service judges its own socket name).
 pub fn listen(socket: &Path, behaviour: Behaviour) {
+    if socket.exists() && UnixStream::connect(socket).is_err() {
+        std::fs::remove_file(socket).unwrap();
+    }
     let listener = UnixListener::bind(socket).unwrap();
     std::thread::spawn(move || {
         let mut first = true;

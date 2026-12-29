@@ -189,7 +189,7 @@ fn r18_a_silent_module_ends_a_call_at_the_bound() {
     let started = std::time::Instant::now();
     let answer = connected.client.call(
         Some(stamp),
-        fs_connection_local_contract::encode_call(fs_connection_local_contract::Word::Page, &[]),
+        fs_connection_local_contract::encode_call(fs_connection_local_contract::Word::Page, &[1]),
     );
     assert!(
         matches!(answer, Err(fs_connection_local::CallError::Frame(_))),

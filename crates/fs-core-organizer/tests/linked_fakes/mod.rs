@@ -1,0 +1,95 @@
+//! The test doubles of the linked-module rows: the stamp rule, the stamper, a module server that says `hello` at a level, and its maker.
+//!
+//! Pattern: Test Double - the framing and the `hello` message are the real ones; only the stamp rule is made up (the bytes are the id of
+//! the connection), because the door is another repo.
+
+use fs_core_connector::frame::FrameError;
+use fs_core_connector::{Answer, Audit, Checker, ConnectionFacts, Handler, Signed};
+use fs_core_contract::{Word, hello_answer, split_call};
+use fs_core_module::run::Mint;
+use fs_core_organizer::{MakeRefused, Maker, Serves, Start};
+use fs_core_value::{CheckedName, ModuleName};
+
+/// A name that is a kebab word.
+pub fn name(text: &str) -> ModuleName {
+    ModuleName::parse(text).expect("a test name is a kebab word")
+}
+
+/// The stamp rule of the host in the rows: the stamp bytes are the id of the connection.
+pub struct Rule;
+
+impl Checker for Rule {
+    type Verified = ();
+    type Reason = &'static str;
+
+    fn check(&self, facts: &ConnectionFacts, signed: Option<&Signed>) -> Result<(), &'static str> {
+        match signed {
+            Some(s) if s.bytes == facts.connection.as_bytes() => Ok(()),
+            _ => Err("stamp"),
+        }
+    }
+}
+
+/// Gives the stamp of the rule.
+pub struct Stamper;
+
+impl Mint for Stamper {
+    fn mint(&self, connection: &[u8; 16], _: &ModuleName) -> Option<Signed> {
+        Some(Signed {
+            bytes: connection.to_vec(),
+            signature: [0; 64],
+        })
+    }
+}
+
+/// The module contract's server of a made module: it answers `hello` with its level and nothing else.
+struct Hello(u32);
+
+impl<V> Handler<V> for Hello {
+    fn handle(&self, _: &V, body: &[u8]) -> Answer {
+        let Ok((Word::Hello, _)) = split_call(body) else {
+            return Answer::Refused("word-unknown");
+        };
+        Answer::Body(hello_answer(self.0, "linked"))
+    }
+}
+
+/// An audit that says nothing.
+pub struct Quiet;
+
+impl Audit for Quiet {
+    fn refused(&self, _: &ConnectionFacts, _: &dyn std::fmt::Debug) {}
+    fn declined(&self, _: &ConnectionFacts, _: &str) {}
+    fn dropped(&self, _: &ConnectionFacts, _: &FrameError) {}
+}
+
+/// A maker whose module says `hello` at `level`.
+pub struct Levelled {
+    key: ModuleName,
+    needs: Vec<ModuleName>,
+    level: u32,
+}
+
+/// The maker of the module `key` that needs `needs` and says `level`.
+pub fn module(key: &str, needs: &[&str], level: u32) -> Levelled {
+    Levelled {
+        key: name(key),
+        needs: needs.iter().map(|n| name(n)).collect(),
+        level,
+    }
+}
+
+impl Maker for Levelled {
+    fn key(&self) -> &ModuleName {
+        &self.key
+    }
+    fn needs(&self) -> &[ModuleName] {
+        &self.needs
+    }
+}
+
+impl<V: 'static> Serves<V> for Levelled {
+    fn make(&self, _: &Start) -> Result<Box<dyn Handler<V> + Send>, MakeRefused> {
+        Ok(Box::new(Hello(self.level)))
+    }
+}

@@ -4,15 +4,15 @@
 //! nobody listens, wait with growing pauses until `hello` is answered or the cold wait bound is over.
 
 use std::collections::HashMap;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard};
 use std::time::{Duration, Instant};
 
-use fs_core_value::ModuleName;
+use fs_core_os::{Link, OsNode, Refusal, RefusedReason};
+use fs_core_value::{ModuleName, ProviderName};
 
 use super::hello::{Attempt, hello};
-use super::socket::SocketDir;
+use super::socket::{SocketDir, provider_of};
 use super::{
     Child, Connected, EnsureError, Levels, Limits, Mint, StartRefused, StartSpec, Starter, Why,
     start_bounded,
@@ -22,8 +22,20 @@ use crate::installed::{Cause, Installed};
 /// The folder inside the runtime folder that holds the sockets of the services. It must be a private folder of this person.
 pub const SOCKET_FOLDER: &str = "fs-modules";
 
+/// The node of this build, passed in by the composition root (the family is chosen there, never in this crate).
+pub type Node = Arc<dyn OsNode + Send + Sync>;
+
+/// Why a dial gave no link.
+enum Dial {
+    /// Nobody listens at the name (a socket that is left over counts): the service is started.
+    Nobody,
+    /// The family refused (another owner, something that is no socket, no link part): final.
+    Refused,
+}
+
 /// The module host.
 pub struct ModuleHost {
+    pub(super) node: Node,
     installed: RwLock<Installed>,
     pub(super) starter: Box<dyn Starter>,
     pub(super) runtime: PathBuf,
@@ -34,9 +46,11 @@ pub struct ModuleHost {
 }
 
 impl ModuleHost {
-    /// A host over the installed list; the sockets live in `runtime_dir` (the runtime folder of this person, absolute).
+    /// A host over the installed list; the sockets live in `runtime_dir` (the runtime folder of this person, absolute). The `node` is the
+    /// family of this build: the link, the private folder and the peer facts all come through it.
     #[must_use]
     pub fn new(
+        node: Node,
         installed: Installed,
         starter: Box<dyn Starter>,
         runtime_dir: &Path,
@@ -44,6 +58,7 @@ impl ModuleHost {
         levels: Levels,
     ) -> Self {
         Self {
+            node,
             installed: RwLock::new(installed),
             starter,
             runtime: runtime_dir.to_owned(),
@@ -89,16 +104,22 @@ impl ModuleHost {
     /// # Errors
     /// [`Why::Socket`]: the runtime folder is not absolute, the socket folder is not private, or the path is too long.
     pub fn socket_of(&self, name: &ModuleName) -> Result<PathBuf, Why> {
-        SocketDir::open(&self.runtime, true)?
+        SocketDir::open(self.node.as_ref(), &self.runtime, true)?
             .ok_or(Why::Socket)?
             .real(name)
     }
 
-    fn dial(socket: &Path, wait: Duration) -> std::io::Result<UnixStream> {
-        let stream = UnixStream::connect(socket)?;
-        stream.set_read_timeout(Some(wait))?;
-        stream.set_write_timeout(Some(wait))?;
-        Ok(stream)
+    /// Connects through the link part of the node; the bound of one read and one write is `wait` (a silent service ends a call at it).
+    fn dial(&self, dir: &SocketDir, provider: &ProviderName, wait: Duration) -> Result<Link, Dial> {
+        let mut link = match self.node.link().connect(&dir.place(provider)) {
+            Ok(link) => link,
+            Err(Refusal::Refused(RefusedReason::Gone)) => return Err(Dial::Nobody),
+            Err(_) => return Err(Dial::Refused),
+        };
+        link.set_read_bound(Some(wait)).map_err(|_| Dial::Refused)?;
+        link.set_write_bound(Some(wait))
+            .map_err(|_| Dial::Refused)?;
+        Ok(link)
     }
 
     /// Whether the service this host started is gone: forgets it, so the next try starts a new one.
@@ -109,12 +130,7 @@ impl ModuleHost {
         }
     }
 
-    fn start(
-        &self,
-        name: &ModuleName,
-        socket: &Path,
-        refused: std::io::ErrorKind,
-    ) -> Result<(), EnsureError> {
+    fn start(&self, name: &ModuleName, socket: &Path) -> Result<(), EnsureError> {
         // the program file is opened once more and compared with the file that was listed: a replaced file is refused, never started
         let program = {
             let installed = self.installed();
@@ -128,9 +144,7 @@ impl ModuleHost {
                 .clone()
         };
         // nobody listens: a socket file that is left over from a service that ended is removed, then the service makes its own
-        if refused == std::io::ErrorKind::ConnectionRefused {
-            let _ = std::fs::remove_file(socket);
-        }
+        let _ = std::fs::remove_file(socket);
         let spec = StartSpec {
             module: name.clone(),
             program,
@@ -166,11 +180,11 @@ impl ModuleHost {
         // (its own connection to the same service, no second process); another module has another lock
         let lock = self.module_lock(name);
         let _one_at_a_time = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let dir = SocketDir::open(&self.runtime, true)
+        let dir = SocketDir::open(self.node.as_ref(), &self.runtime, true)
             .map_err(EnsureError::Unreachable)?
             .ok_or(EnsureError::Unreachable(Why::Socket))?;
         let socket = dir.real(name).map_err(EnsureError::Unreachable)?;
-        let dial_path = dir.through_handle(name);
+        let provider = provider_of(name).map_err(EnsureError::Unreachable)?;
         let began = Instant::now();
         let mut started_here = false;
         let mut pause = self.limits.step_first;
@@ -179,27 +193,26 @@ impl ModuleHost {
             let wait = remaining
                 .min(self.limits.call)
                 .max(Duration::from_millis(1));
-            match Self::dial(&dial_path, wait) {
-                Ok(stream) => {
-                    match hello(stream, name, mint, self.levels, Some(self.limits.call)) {
-                        Ok(connected) => return Ok(connected),
-                        Err(Attempt::Retry) => {}
-                        Err(Attempt::Final(error)) => {
-                            if started_here {
-                                self.end_started(name);
-                            }
-                            return Err(error);
+            match self.dial(&dir, &provider, wait) {
+                Ok(link) => match hello(link, name, mint, self.levels, Some(self.limits.call)) {
+                    Ok(connected) => return Ok(connected),
+                    Err(Attempt::Retry) => {}
+                    Err(Attempt::Final(error)) => {
+                        if started_here {
+                            self.end_started(name);
                         }
+                        return Err(error);
                     }
-                }
-                Err(error) => {
+                },
+                Err(Dial::Refused) => return Err(EnsureError::Unreachable(Why::Socket)),
+                Err(Dial::Nobody) => {
                     self.forget_dead(name);
                     let held = self.children().contains_key(name);
                     if started_here && !held {
                         return Err(EnsureError::Unreachable(Why::Start));
                     }
                     if !held {
-                        self.start(name, &socket, error.kind())?;
+                        self.start(name, &socket)?;
                         started_here = true;
                     }
                 }

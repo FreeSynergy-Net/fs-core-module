@@ -4,12 +4,15 @@
 //! the stamp comes from a [`Mint`] the caller gives (the door in production, a fake in tests). A step that may pass with time (a service
 //! that listens but does not answer yet) is a retry; every other failure is final.
 
-use std::os::unix::net::UnixStream;
+use std::io::{Read, Write};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use capnp::message::{Builder, ReaderOptions};
-use fs_core_connector::{CallError, Client, Signed};
-use fs_core_contract::module_capnp::module::{hello_params, hello_results};
-use fs_core_contract::{Answer, LEVEL, Word, encode_call, split_answer};
+use fs_connection_local::{CallError, Client, Signed};
+use fs_connection_local_contract::module_capnp::module::{hello_params, hello_results};
+use fs_connection_local_contract::{Answer, LEVEL, Word, encode_call, split_answer};
+use fs_core_os::Link;
 use fs_core_value::ModuleName;
 
 use super::EnsureError;
@@ -38,10 +41,51 @@ impl Default for Levels {
     }
 }
 
+/// The link of a connected module, shared so that the host can change the bound of a call between two calls without cloning the stream
+/// (the bound is a property of the link: a silent module ends a call at the bound).
+#[derive(Clone)]
+pub struct Wire(Arc<Mutex<Link>>);
+
+impl Wire {
+    fn new(link: Link) -> Self {
+        Self(Arc::new(Mutex::new(link)))
+    }
+
+    fn link(&self) -> std::sync::MutexGuard<'_, Link> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Bounds one read and one write of a call; `None` lifts the bound.
+    ///
+    /// # Errors
+    /// The io error of the family (a zero bound is refused).
+    pub fn set_call_bound(&self, bound: Option<Duration>) -> std::io::Result<()> {
+        let mut link = self.link();
+        link.set_read_bound(bound)?;
+        link.set_write_bound(bound)
+    }
+}
+
+impl Read for Wire {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        self.link().read(buffer)
+    }
+}
+
+impl Write for Wire {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.link().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.link().flush()
+    }
+}
+
 /// A connected module: the client after its `hello`, and what the module said.
 pub struct Connected {
-    /// The connection to the module service.
-    pub client: Client<UnixStream>,
+    /// The connection to the module service, over its link.
+    pub client: Client<Wire>,
     /// The level the module said.
     pub level: u32,
     /// Who the module says it is (`fake` for example data).
@@ -82,20 +126,21 @@ fn said(body: &[u8]) -> Result<(u32, String), EnsureError> {
     Ok((root.get_level(), provider.to_owned()))
 }
 
-/// Says `hello` on `stream` (its read timeout is the caller's): the level of the module must lie within `levels`. With `call`, the read
-/// timeout of the stream is set to it once the module answered (the bound of every later call on the returned client).
+/// Says `hello` on `link` (its bounds are the caller's): the level of the module must lie within `levels`. With `call`, the bound of the
+/// link is set to it once the module answered (the bound of every later call on the returned client).
 ///
 /// # Errors
 /// [`Attempt::Retry`] while the service is not ready; [`Attempt::Final`] with the refusal otherwise.
 pub(super) fn hello(
-    stream: UnixStream,
+    link: Link,
     module: &ModuleName,
     mint: &dyn Mint,
     levels: Levels,
-    call: Option<std::time::Duration>,
+    call: Option<Duration>,
 ) -> Result<Connected, Attempt> {
-    let control = stream.try_clone().ok();
-    let mut client = match Client::connect(stream) {
+    let wire = Wire::new(link);
+    let control = wire.clone();
+    let mut client = match Client::connect(wire) {
         Ok(client) => client,
         Err(CallError::Frame(_)) => return Err(Attempt::Retry),
         Err(_) => return Err(Attempt::Final(EnsureError::BadAnswer)),
@@ -122,8 +167,9 @@ pub(super) fn hello(
             maximum: levels.maximum,
         }));
     }
-    if let (Some(control), Some(call)) = (control, call) {
-        let _ = control.set_read_timeout(Some(call));
+    if let Some(call) = call {
+        // a bound that cannot be set leaves the bound of the hello: a silent module still ends a call at it
+        let _ = control.set_call_bound(Some(call));
     }
     Ok(Connected {
         client,
@@ -132,17 +178,17 @@ pub(super) fn hello(
     })
 }
 
-/// One `hello` on a connected stream, without a wait: a service that is not ready is [`EnsureError::Unreachable`] (cold wait).
+/// One `hello` on a connected link, without a wait: a service that is not ready is [`EnsureError::Unreachable`] (cold wait).
 ///
 /// # Errors
 /// [`EnsureError`].
 pub fn handshake(
-    stream: UnixStream,
+    link: Link,
     module: &ModuleName,
     mint: &dyn Mint,
     levels: Levels,
 ) -> Result<Connected, EnsureError> {
-    hello(stream, module, mint, levels, None).map_err(|attempt| match attempt {
+    hello(link, module, mint, levels, None).map_err(|attempt| match attempt {
         Attempt::Retry => EnsureError::Unreachable(super::Why::ColdWait),
         Attempt::Final(error) => error,
     })

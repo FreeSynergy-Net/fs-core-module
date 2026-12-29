@@ -11,10 +11,10 @@ publish = ["freesynergy"]
 
 [dependencies]
 # The one command-and-module contract: the eight words, `hello` and its level.
-fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
-# The connector: the client that carries a call, the frames, the hello of a connection.
-fs-core-connector = { version = "0.1.0", registry = "freesynergy" }
-# The OS facts: the peer of a socket, the check of a private folder.
+fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
+# The local connection: the client that carries a call, the frames, the hello of a connection.
+fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
+# The OS family: the node (link, peer, process image, private folder) the composition root passes in.
 fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 # The pure values: `ModuleName` and its checked-name rule.
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }

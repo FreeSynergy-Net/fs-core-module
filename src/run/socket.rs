@@ -1,15 +1,16 @@
 //! The private folder of the sockets, held as an open handle.
 //!
-//! Pattern: Guard - the folder is opened ONCE through the private-dir check of `fs-core-os` and the handle is kept; the host connects through
-//! the handle (`/proc/self/fd/N/<name>.sock`), so a path swapped for a link after the check cannot send a connect elsewhere. The path
-//! handed to a service to listen on is the real path (a started process cannot take the handle); that one step stays path-based.
+//! Pattern: Guard - the folder is opened ONCE through the private-folder part of the node and the handle is kept; the host connects through
+//! the link part of the node with the open folder and one plain name ([`ListenPlace`]), so a path swapped for a link after the check cannot
+//! send a connect elsewhere (the family does the handle work). The path handed to a service to listen on is the real path (a started
+//! process cannot take the handle); that one step stays path-based.
 
-use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
 use super::{SOCKET_FOLDER, Why};
-use fs_core_value::ModuleName;
+use fs_core_os::{ListenPlace, OsNode};
+use fs_core_value::{CheckedName as _, ModuleName, ProviderName};
 
 /// The longest socket path that fits `sun_path` on every Unix we build for.
 const MAX_SOCKET_PATH: usize = 100;
@@ -26,7 +27,11 @@ impl SocketDir {
     ///
     /// # Errors
     /// [`Why::Socket`]: the runtime folder is not absolute, or the socket folder is not a private folder of this user.
-    pub(super) fn open(runtime: &Path, create: bool) -> Result<Option<Self>, Why> {
+    pub(super) fn open(
+        node: &dyn OsNode,
+        runtime: &Path,
+        create: bool,
+    ) -> Result<Option<Self>, Why> {
         if !runtime.is_absolute() {
             return Err(Why::Socket);
         }
@@ -34,7 +39,7 @@ impl SocketDir {
         if create && !path.exists() {
             let _ = std::fs::DirBuilder::new().mode(0o700).create(&path);
         }
-        match fs_core_os::this_node().private_folder().open_private(&path) {
+        match node.private_folder().open_private(&path) {
             Ok(handle) => Ok(Some(Self { handle, path })),
             // The folder is not there (`Gone`): nothing is running; any other refusal is an error.
             Err(fs_core_os::Refusal::Refused(fs_core_os::RefusedReason::Gone)) if !create => {
@@ -56,15 +61,17 @@ impl SocketDir {
         Ok(socket)
     }
 
-    /// The socket path of a module through the open handle, to connect to.
-    pub(super) fn through_handle(&self, name: &ModuleName) -> PathBuf {
-        if cfg!(target_os = "linux") {
-            PathBuf::from(format!(
-                "/proc/self/fd/{}/{name}.sock",
-                self.handle.handle().as_raw_fd()
-            ))
-        } else {
-            self.path.join(format!("{name}.sock"))
-        }
+    /// The place of a module's socket: the open folder and the one plain name below it, to connect to or to listen at.
+    pub(super) fn place<'a>(&'a self, provider: &'a ProviderName) -> ListenPlace<'a> {
+        ListenPlace::new(&self.handle, provider)
     }
+}
+
+/// The provider name of a module. Not a plain `From`: the name goes through the checked constructor of [`ProviderName`] and a name its
+/// rules refuse is refused here, so the two spellings can never drift apart silently.
+///
+/// # Errors
+/// [`Why::Socket`]: the name is not a provider name.
+pub(super) fn provider_of(name: &ModuleName) -> Result<ProviderName, Why> {
+    ProviderName::parse(name.as_str()).map_err(|_| Why::Socket)
 }

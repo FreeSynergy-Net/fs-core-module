@@ -3,13 +3,12 @@
 //! Pattern: Command + Guard - `stop` is one word of the host; what runs behind it is told to end (never forced first). A service found
 //! behind the socket is signalled only when (1) the socket folder is the private one, opened as a handle, (2) the peer runs as this user,
 //! (3) the process is held by a pidfd BEFORE it is measured a second time and the two measurements are equal (a reused process id has
-//! another start time), and (4) the image of THAT pidfd (`this_node().process_image().image_of`) is the installed service file of the module; the
+//! another start time), and (4) the image of THAT pidfd (`node.process_image().image_of`) is the installed service file of the module; the
 //! signal goes through the same pidfd.
 
-use std::os::unix::net::UnixStream;
 use std::sync::PoisonError;
 
-use super::socket::SocketDir;
+use super::socket::{SocketDir, provider_of};
 use super::{Image, ModuleHost, StopError, Stopped};
 use crate::installed::InstalledModule;
 use fs_core_value::ModuleName;
@@ -52,15 +51,18 @@ impl ModuleHost {
             child.end(self.limits.end_grace);
             return Ok(Stopped::Ended);
         }
-        let Some(dir) = SocketDir::open(&self.runtime, false).map_err(|_| StopError::Socket)?
+        let Some(dir) = SocketDir::open(self.node.as_ref(), &self.runtime, false)
+            .map_err(|_| StopError::Socket)?
         else {
             return Ok(Stopped::NotRunning);
         };
-        let Ok(stream) = UnixStream::connect(dir.through_handle(name)) else {
+        let provider = provider_of(name).map_err(|_| StopError::Socket)?;
+        let node = self.node.as_ref();
+        // the family checks who owns the other end before the first byte (another owner is refused here, nobody listening is not running)
+        let Ok(link) = node.link().connect(&dir.place(&provider)) else {
             return Ok(Stopped::NotRunning);
         };
-        let node = fs_core_os::this_node();
-        let end = std::os::fd::AsFd::as_fd(&stream);
+        let end = link.end();
         let first = node.peer().peer_of(end).map_err(|_| StopError::Peer)?;
         // An answer that cannot be given on this family (away) is as good as a refusal: not the same user.
         if !node.peer().is_same_user(&first).unwrap_or(false) {

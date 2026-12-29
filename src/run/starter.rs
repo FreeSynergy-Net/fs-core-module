@@ -125,33 +125,39 @@ pub trait Starter: Send + Sync {
 pub const DEFAULT_ENV: [&str; 3] = ["XDG_RUNTIME_DIR", "LANG", "LANGUAGE"];
 
 /// The real start: a child process with no input and no output of its own and only the named environment variables.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ProcessStarter {
+    node: super::Node,
     env: Vec<String>,
 }
 
+impl std::fmt::Debug for ProcessStarter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProcessStarter")
+            .field("node", &self.node.name())
+            .field("env", &self.env)
+            .finish()
+    }
+}
+
 impl ProcessStarter {
-    /// A starter that passes exactly the variables of `names` (those that are set).
+    /// A starter that passes exactly the variables of `names` (those that are set); `node` is the family of this build (the process image).
     #[must_use]
-    pub fn passing(names: impl IntoIterator<Item = impl Into<String>>) -> Self {
+    pub fn passing(node: super::Node, names: impl IntoIterator<Item = impl Into<String>>) -> Self {
         Self {
+            node,
             env: names.into_iter().map(Into::into).collect(),
         }
     }
 }
 
-impl Default for ProcessStarter {
-    fn default() -> Self {
-        Self::passing(DEFAULT_ENV)
-    }
-}
-
-struct Pidfd(std::os::fd::OwnedFd);
+struct Pidfd(std::os::fd::OwnedFd, super::Node);
 
 impl Held for Pidfd {
     #[cfg(target_os = "linux")]
     fn image(&self) -> io::Result<Image> {
-        let image = fs_core_os::this_node()
+        let image = self
+            .1
             .process_image()
             .image_of(std::os::fd::AsFd::as_fd(&self.0))
             .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?;
@@ -238,7 +244,7 @@ impl Starter for ProcessStarter {
             .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
         let fd = rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty())
             .map_err(io::Error::from)?;
-        Ok(Box::new(Pidfd(fd)))
+        Ok(Box::new(Pidfd(fd, std::sync::Arc::clone(&self.node))))
     }
 
     #[cfg(not(target_os = "linux"))]

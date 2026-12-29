@@ -42,6 +42,12 @@ pub struct LinkedHost {
 }
 
 impl LinkedHost {
+    /// A host with no module linked (a program that needs none, or a fake of the contract).
+    #[must_use]
+    pub fn empty() -> Self {
+        Self { held: Vec::new() }
+    }
+
     /// Link every module of `organizers` (each after what it needs) and say `hello` to each with `mint` and `levels`.
     ///
     /// # Errors

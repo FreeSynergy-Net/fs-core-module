@@ -12,8 +12,8 @@ use fs_core_module::run::{Connected, EnsureError, Levels, Mint, handshake};
 use fs_core_os::Link;
 use fs_core_value::{CheckedName, ModuleName};
 
-use crate::maker_all::{LinkAllRefused, link_all};
-use crate::maker_link::Serves;
+use crate::organizer_all::{LinkAllRefused, link_all};
+use crate::organizer_link::Serves;
 
 /// Why the linked modules could not be started.
 #[derive(Debug)]
@@ -42,12 +42,12 @@ pub struct LinkedHost {
 }
 
 impl LinkedHost {
-    /// Link every module of `makers` (each after what it needs) and say `hello` to each with `mint` and `levels`.
+    /// Link every module of `organizers` (each after what it needs) and say `hello` to each with `mint` and `levels`.
     ///
     /// # Errors
     /// [`HostRefused`]; nothing stays running when it fails.
     pub fn start<V: 'static, C>(
-        makers: Vec<Box<dyn Serves<V>>>,
+        organizers: Vec<Box<dyn Serves<V>>>,
         folder: &dyn Fn(&ModuleName) -> PathBuf,
         checker: &dyn Fn() -> C,
         audit: &dyn Fn() -> Box<dyn Audit + Send>,
@@ -57,7 +57,7 @@ impl LinkedHost {
     where
         C: Checker<Verified = V> + Send + 'static,
     {
-        let linked = link_all(makers, folder, checker, audit).map_err(HostRefused::Link)?;
+        let linked = link_all(organizers, folder, checker, audit).map_err(HostRefused::Link)?;
         let mut held: Vec<Held> = Vec::with_capacity(linked.len());
         let mut rest = linked.into_iter();
         while let Some((name, one)) = rest.next() {

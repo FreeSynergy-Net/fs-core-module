@@ -1,22 +1,22 @@
 //! The organizer: the machinery that starts the modules of a program in order and links them to the host, once per start.
 //!
-//! Copied out of the starter (the maker line): the starter keeps one job (read the input, hand it on) and reaches the organizer through a port.
+//! Copied out of the starter (the organizer line): the starter keeps one job (read the input, hand it on) and reaches the organizer through a port.
 //!
-//! * [`Maker`], [`Makers`]: ONE module and what it needs; the one order they are made in.
+//! * [`Organizer`], [`Organizers`]: ONE module and what it needs; the one order they are made in.
 //! * [`link`], [`link_all`], [`LinkedHost`]: the in-process link of a made module to the host and the handshake.
 //!
-//! Pattern: Registry of Abstract Factories (see [`Makers`]).
+//! Pattern: Registry of Abstract Factories (see [`Organizers`]).
 
 #![cfg(unix)]
 #![deny(missing_docs)]
 #![warn(clippy::pedantic)]
 
-pub mod maker;
-pub mod maker_all;
-pub mod maker_host;
-pub mod maker_link;
+pub mod organizer;
+pub mod organizer_all;
+pub mod organizer_host;
+pub mod organizer_link;
 
-pub use maker::{Maker, MakerError, Makers};
-pub use maker_all::{LinkAllRefused, link_all};
-pub use maker_host::{HostRefused, LinkedHost};
-pub use maker_link::{LinkRefused, Linked, MakeRefused, Serves, Start, link};
+pub use organizer::{Organizer, OrganizerError, Organizers};
+pub use organizer_all::{LinkAllRefused, link_all};
+pub use organizer_host::{HostRefused, LinkedHost};
+pub use organizer_link::{LinkRefused, Linked, OrganizeRefused, Serves, Start, link};

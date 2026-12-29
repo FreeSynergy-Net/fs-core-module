@@ -148,7 +148,7 @@ fn over_a_socket(fault: Fault) -> Result<u32, EnsureError> {
     let path = sockets.path().join("module.sock");
     let listener = UnixListener::bind(&path).expect("the socket binds");
     let handler = Serves::<fs_core_door_client::Verified>::make(&module("tasks", &[], 1), &start())
-        .expect("the maker makes");
+        .expect("the organizer makes");
     let served = std::thread::spawn(move || {
         let (stream, _) = listener.accept().expect("the host accepts");
         let mut link = local_link(stream);
@@ -169,25 +169,25 @@ fn over_a_socket(fault: Fault) -> Result<u32, EnsureError> {
 }
 
 #[test]
-fn maker_door_the_real_stamp_passes_over_both() {
+fn organizer_door_the_real_stamp_passes_over_both() {
     assert_eq!(over_the_pair(Fault::None).unwrap(), 1);
     assert_eq!(over_a_socket(Fault::None).unwrap(), 1);
 }
 
 #[test]
-fn maker_door_no_stamp_is_refused_the_same_over_both() {
+fn organizer_door_no_stamp_is_refused_the_same_over_both() {
     assert!(over_the_pair(Fault::NoStamp).is_err());
     assert!(over_a_socket(Fault::NoStamp).is_err());
 }
 
 #[test]
-fn maker_door_the_stamp_of_another_connection_is_refused_the_same_over_both() {
+fn organizer_door_the_stamp_of_another_connection_is_refused_the_same_over_both() {
     assert!(over_the_pair(Fault::OtherConnection).is_err());
     assert!(over_a_socket(Fault::OtherConnection).is_err());
 }
 
 #[test]
-fn maker_door_the_stamp_of_another_process_is_refused_the_same_over_both() {
+fn organizer_door_the_stamp_of_another_process_is_refused_the_same_over_both() {
     assert!(over_the_pair(Fault::OtherProcess).is_err());
     assert!(over_a_socket(Fault::OtherProcess).is_err());
 }

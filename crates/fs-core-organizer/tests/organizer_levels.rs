@@ -26,12 +26,12 @@ fn shaken(level: u32) -> Result<u32, EnsureError> {
 }
 
 #[test]
-fn maker_levels_a_linked_module_at_the_right_level_is_accepted() {
+fn organizer_levels_a_linked_module_at_the_right_level_is_accepted() {
     assert_eq!(shaken(1).unwrap(), 1);
 }
 
 #[test]
-fn maker_levels_a_linked_module_that_is_too_old_is_refused() {
+fn organizer_levels_a_linked_module_that_is_too_old_is_refused() {
     assert_eq!(
         shaken(0).err(),
         Some(EnsureError::VersionTooOld {
@@ -42,7 +42,7 @@ fn maker_levels_a_linked_module_that_is_too_old_is_refused() {
 }
 
 #[test]
-fn maker_levels_a_linked_module_that_is_too_new_is_refused() {
+fn organizer_levels_a_linked_module_that_is_too_new_is_refused() {
     assert_eq!(
         shaken(2).err(),
         Some(EnsureError::VersionTooNew {

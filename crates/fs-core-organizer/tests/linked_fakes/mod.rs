@@ -1,4 +1,4 @@
-//! The test doubles of the linked-module rows: the stamp rule, the stamper, a module server that says `hello` at a level, and its maker.
+//! The test doubles of the linked-module rows: the stamp rule, the stamper, a module server that says `hello` at a level, and its organizer.
 //!
 //! Pattern: Test Double - the framing and the `hello` message are the real ones; only the stamp rule is made up (the bytes are the id of
 //! the connection), because the door is another repo.
@@ -7,7 +7,7 @@ use fs_core_connector::frame::FrameError;
 use fs_core_connector::{Answer, Audit, Checker, ConnectionFacts, Handler, Signed};
 use fs_core_contract::{Word, hello_answer, split_call};
 use fs_core_module::run::Mint;
-use fs_core_organizer::{MakeRefused, Maker, Serves, Start};
+use fs_core_organizer::{OrganizeRefused, Organizer, Serves, Start};
 use fs_core_value::{CheckedName, ModuleName};
 
 /// A name that is a kebab word.
@@ -63,14 +63,14 @@ impl Audit for Quiet {
     fn dropped(&self, _: &ConnectionFacts, _: &FrameError) {}
 }
 
-/// A maker whose module says `hello` at `level`.
+/// An organizer whose module says `hello` at `level`.
 pub struct Levelled {
     key: ModuleName,
     needs: Vec<ModuleName>,
     level: u32,
 }
 
-/// The maker of the module `key` that needs `needs` and says `level`.
+/// The organizer of the module `key` that needs `needs` and says `level`.
 pub fn module(key: &str, needs: &[&str], level: u32) -> Levelled {
     Levelled {
         key: name(key),
@@ -79,7 +79,7 @@ pub fn module(key: &str, needs: &[&str], level: u32) -> Levelled {
     }
 }
 
-impl Maker for Levelled {
+impl Organizer for Levelled {
     fn key(&self) -> &ModuleName {
         &self.key
     }
@@ -89,7 +89,7 @@ impl Maker for Levelled {
 }
 
 impl<V: 'static> Serves<V> for Levelled {
-    fn make(&self, _: &Start) -> Result<Box<dyn Handler<V> + Send>, MakeRefused> {
+    fn make(&self, _: &Start) -> Result<Box<dyn Handler<V> + Send>, OrganizeRefused> {
         Ok(Box::new(Hello(self.level)))
     }
 }

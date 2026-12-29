@@ -180,6 +180,7 @@ dependencies = [
 [[package]]
 name = "fs-core-os"
 version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-os?rev=f5914a035a45e2a23eb775079b23b10edc484095#f5914a035a45e2a23eb775079b23b10edc484095"
 dependencies = [
  "fs-core-time",
  "fs-core-value",
@@ -226,6 +227,7 @@ dependencies = [
 [[package]]
 name = "fs-os-unix-peer"
 version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-os-unix?rev=b2dd30f200b72864739202ef913a1814a696d7ef#b2dd30f200b72864739202ef913a1814a696d7ef"
 dependencies = [
  "fs-core-os",
  "fs-core-time",

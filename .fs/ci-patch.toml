@@ -1,19 +1,56 @@
-# CI patch by sha (tool step for a branch; NEVER on a landing head): registry 0.4.0, the connector branch unreviewed/c8-distro-read-040, the format line of the 0.4.0 repin.
+# CI patch by sha (tool step for a branch; NEVER on a landing head): registry 0.4.0, fs-core-os with the link bounds and the Send + Sync node (unreviewed/c9-node-sync), the Unix family with the bounds (unreviewed/c9-unix-bounds), fs-connection-local, the format line.
 [registries.freesynergy]
 index = "https://github.com/FreeSynergy-Net/fs-crates"
 
 [patch.freesynergy]
-fs-core-value = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
-fs-core-registry = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
-fs-core-time = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
 fs-core-code = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
 fs-core-command = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
-fs-core-contract = { git = "https://github.com/FreeSynergy-Net/fs-core-connector", rev = "8da4eabb80b56e6f35b604205ebdd49e3a6ec7a0" }
-fs-core-connector = { git = "https://github.com/FreeSynergy-Net/fs-core-connector", rev = "8da4eabb80b56e6f35b604205ebdd49e3a6ec7a0" }
-fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-connector", rev = "8da4eabb80b56e6f35b604205ebdd49e3a6ec7a0" }
-fs-format-fsp = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-component = { git = "https://github.com/FreeSynergy-Net/fs-core-component", rev = "811a4e84aaadb5d51993c6f1b6f0aa660ca345b2" }
+fs-compositor = { git = "https://github.com/FreeSynergy-Net/fs-compositor", rev = "ae00b6702f4ed2acd73b1fdbed3387629757d3b1" }
+fs-compositor-contract = { git = "https://github.com/FreeSynergy-Net/fs-compositor", rev = "ae00b6702f4ed2acd73b1fdbed3387629757d3b1" }
+fs-compositor-kit = { git = "https://github.com/FreeSynergy-Net/fs-compositor", rev = "ae00b6702f4ed2acd73b1fdbed3387629757d3b1" }
+fs-compositor-sources = { git = "https://github.com/FreeSynergy-Net/fs-compositor", rev = "ae00b6702f4ed2acd73b1fdbed3387629757d3b1" }
+fs-core-connector = { git = "https://github.com/FreeSynergy-Net/fs-core-connector", rev = "b8d6a77d6e71a288a281ef82058ace4e75e19e8f" }
+fs-core-contract = { git = "https://github.com/FreeSynergy-Net/fs-core-connector", rev = "b8d6a77d6e71a288a281ef82058ace4e75e19e8f" }
+fs-core-engine-contract = { git = "https://github.com/FreeSynergy-Net/fs-core-engine", rev = "df08d01076b07d9bae7989bc92b937cb6e80f85c" }
+fs-core-engine-kit = { git = "https://github.com/FreeSynergy-Net/fs-core-engine", rev = "df08d01076b07d9bae7989bc92b937cb6e80f85c" }
 fs-core-format = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
-fs-core-format-target = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
-fs-core-format-synonyms = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
 fs-core-format-command-line = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-html = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-markdown = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-mcp = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-path = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-reader = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c2e364c640c339160420ed1d1ba1347993962ff5" }
+fs-core-format-target = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-toml = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "ea6e5d3e0df529cb744115d83204e9fc3f1d36a5" }
+fs-core-format-workflow = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "6af478138b203db62eef95431aa45be9512d03f8" }
+fs-core-module = { git = "https://github.com/FreeSynergy-Net/fs-core-module", rev = "27bda17291647e99978a30b0ee0572cfe983b999" }
+fs-core-object-host = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6c324cec047532991f5b6325e0fef050363f6b49" }
+fs-core-object-serve = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6c324cec047532991f5b6325e0fef050363f6b49" }
+fs-core-object-text = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6c324cec047532991f5b6325e0fef050363f6b49" }
+fs-core-object-text-icu = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6c324cec047532991f5b6325e0fef050363f6b49" }
+fs-core-registry = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
+fs-core-time = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
+fs-core-value = { git = "https://github.com/FreeSynergy-Net/fs-core-registry", rev = "d17fbc62628d60e324f668cc704035f4ab375ca7" }
+fs-engine-blinc = { git = "https://github.com/FreeSynergy-Net/fs-engine-blinc", rev = "208e93cdf29f51345426a3a3db3e4c4e03fc8b2e" }
+fs-format-fsp = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-module-clock-window = { git = "https://github.com/FreeSynergy-Net/fs-module-clock", rev = "e6ce45b8b9e39f58320f3635b7b14b0d2c7294d3" }
+fs-object = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6c324cec047532991f5b6325e0fef050363f6b49" }
+fs-object-language-tag = { git = "https://github.com/FreeSynergy-Net/fs-object-language-tag", rev = "2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946" }
+fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "6c324cec047532991f5b6325e0fef050363f6b49" }
+fs-workflow-act = { git = "https://github.com/FreeSynergy-Net/fs-module-workflow", rev = "c927ebcc25f6bf16a02ea2407a9bf5b901cbf698" }
+fs-workflow-act-handler = { git = "https://github.com/FreeSynergy-Net/fs-module-workflow", rev = "c927ebcc25f6bf16a02ea2407a9bf5b901cbf698" }
+fs-workflow-runner = { git = "https://github.com/FreeSynergy-Net/fs-module-workflow", rev = "c927ebcc25f6bf16a02ea2407a9bf5b901cbf698" }
+fs-workflow-starter = { git = "https://github.com/FreeSynergy-Net/fs-module-workflow", rev = "c927ebcc25f6bf16a02ea2407a9bf5b901cbf698" }
+fs-core-install-plan = { git = "https://github.com/FreeSynergy-Net/fs-core-connector", rev = "b8d6a77d6e71a288a281ef82058ace4e75e19e8f" }
 fs-core-format-finding = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+fs-core-format-synonyms = { git = "https://github.com/FreeSynergy-Net/fs-core-format", rev = "c0cc61e61ea290eccce03bb3204da074962f4d96" }
+
+fs-object-shortcut = { git = "https://github.com/FreeSynergy-Net/fs-object-shortcut", rev = "c5ac1e7a73f57e9b2d65fe47eb2a9711e33b1bc0" }
+
+# The connection crates after the retirement of fs-core-connector (C8 head c8-stamp3) and the Link contract on fs-core-os main.
+fs-connection-local = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
+fs-connection-local-contract = { git = "https://github.com/FreeSynergy-Net/fs-connection-local", rev = "7571ad77c88826c0a5ba552982e0ce692af33b61" }
+fs-core-os = { git = "https://github.com/FreeSynergy-Net/fs-core-os", rev = "f5914a035a45e2a23eb775079b23b10edc484095" }
+fs-os-unix-peer = { git = "https://github.com/FreeSynergy-Net/fs-os-unix", rev = "b2dd30f200b72864739202ef913a1814a696d7ef" }

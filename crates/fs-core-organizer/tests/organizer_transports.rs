@@ -8,7 +8,7 @@ mod linked_fakes;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 
-use fs_core_connector::{CallError, Client, Signed, accept, serve};
+use fs_connection_local::{CallError, Client, Signed, accept, serve};
 use fs_core_module::run::{EnsureError, Levels, handshake};
 use fs_core_organizer::{Serves, Start, link};
 use linked_fakes::{Quiet, Rule, Stamper, module, name};

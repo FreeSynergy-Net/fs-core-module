@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use fs_core_connector::{Audit, Checker};
+use fs_connection_local::{Audit, Checker};
 use fs_core_value::ModuleName;
 
 use crate::organizer::{Organizer, OrganizerError, Organizers};

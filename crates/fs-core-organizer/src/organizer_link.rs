@@ -7,8 +7,8 @@
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
-use fs_core_connector::frame::FrameError;
-use fs_core_connector::{Audit, Checker, Handler, InProcessRefused, in_process};
+use fs_connection_local::frame::FrameError;
+use fs_connection_local::{Audit, Checker, Handler, InProcessRefused, in_process};
 use fs_core_os::Link;
 use fs_core_value::ModuleName;
 

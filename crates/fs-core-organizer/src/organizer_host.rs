@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 
-use fs_core_connector::frame::FrameError;
-use fs_core_connector::{Audit, Checker, Client};
+use fs_connection_local::frame::FrameError;
+use fs_connection_local::{Audit, Checker, Client};
 use fs_core_module::run::{Connected, EnsureError, Levels, Mint, handshake};
 use fs_core_os::Link;
 use fs_core_value::{CheckedName, ModuleName};

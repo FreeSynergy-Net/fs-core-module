@@ -1,4 +1,4 @@
-//! Rows of the linked module: a maker builds the contract server, the in-process pair serves it, and the stamp of EVERY call is checked
+//! Rows of the linked module: an organizer builds the contract server, the in-process pair serves it, and the stamp of EVERY call is checked
 //! by the host's checker exactly as on a socket.
 
 #![cfg(unix)]
@@ -11,7 +11,7 @@ use fs_core_connector::{
 };
 use fs_core_contract::ConnectionId;
 use fs_core_organizer::{
-    LinkAllRefused, LinkRefused, MakeRefused, Maker, Serves, Start, link, link_all,
+    LinkAllRefused, LinkRefused, OrganizeRefused, Organizer, Serves, Start, link, link_all,
 };
 use fs_core_value::{CheckedName, ModuleName};
 
@@ -56,21 +56,21 @@ impl Audit for Quiet {
     fn dropped(&self, _: &ConnectionFacts, _: &FrameError) {}
 }
 
-struct EchoMaker {
+struct EchoOrganizer {
     key: ModuleName,
     none: Vec<ModuleName>,
     refuse: bool,
 }
 
-fn echo(refuse: bool) -> EchoMaker {
-    EchoMaker {
+fn echo(refuse: bool) -> EchoOrganizer {
+    EchoOrganizer {
         key: ModuleName::parse("echo").expect("a test name is a kebab word"),
         none: Vec::new(),
         refuse,
     }
 }
 
-impl Maker for EchoMaker {
+impl Organizer for EchoOrganizer {
     fn key(&self) -> &ModuleName {
         &self.key
     }
@@ -79,10 +79,10 @@ impl Maker for EchoMaker {
     }
 }
 
-impl Serves<Seen> for EchoMaker {
-    fn make(&self, _start: &Start) -> Result<Box<dyn Handler<Seen> + Send>, MakeRefused> {
+impl Serves<Seen> for EchoOrganizer {
+    fn make(&self, _start: &Start) -> Result<Box<dyn Handler<Seen> + Send>, OrganizeRefused> {
         if self.refuse {
-            return Err(MakeRefused("declined"));
+            return Err(OrganizeRefused("declined"));
         }
         Ok(Box::new(Echo))
     }
@@ -105,7 +105,7 @@ fn stamp(connection: ConnectionId, pid: u32) -> Signed {
 }
 
 #[test]
-fn maker_link_a_stamped_call_reaches_the_made_module() {
+fn organizer_link_a_stamped_call_reaches_the_made_module() {
     let linked = link(&echo(false), &start(), Rule, Box::new(Quiet)).unwrap();
     let mut client = Client::connect(linked.link).unwrap();
     let ok = stamp(client.connection(), std::process::id());
@@ -115,7 +115,7 @@ fn maker_link_a_stamped_call_reaches_the_made_module() {
 }
 
 #[test]
-fn maker_link_the_caller_check_is_not_skipped() {
+fn organizer_link_the_caller_check_is_not_skipped() {
     let linked = link(&echo(false), &start(), Rule, Box::new(Quiet)).unwrap();
     let mut client = Client::connect(linked.link).unwrap();
     assert!(matches!(
@@ -137,18 +137,18 @@ fn maker_link_the_caller_check_is_not_skipped() {
 }
 
 #[test]
-fn maker_link_a_maker_that_declines_links_nothing() {
+fn organizer_link_a_organizer_that_declines_links_nothing() {
     let refused = link(&echo(true), &start(), Rule, Box::new(Quiet))
         .err()
         .unwrap();
     assert!(matches!(
         refused,
-        LinkRefused::Make(MakeRefused("declined"))
+        LinkRefused::Make(OrganizeRefused("declined"))
     ));
 }
 
 fn boxed(refuse: bool, key: &str, needs: &[&str]) -> Box<dyn Serves<Seen>> {
-    Box::new(EchoMaker {
+    Box::new(EchoOrganizer {
         key: ModuleName::parse(key).expect("a test name is a kebab word"),
         none: needs
             .iter()
@@ -163,7 +163,7 @@ fn folder(name: &ModuleName) -> PathBuf {
 }
 
 #[test]
-fn maker_link_all_makes_the_modules_in_needs_order_each_on_its_own_connection() {
+fn organizer_link_all_makes_the_modules_in_needs_order_each_on_its_own_connection() {
     let made = link_all(
         vec![
             boxed(false, "packages", &["person"]),
@@ -186,7 +186,7 @@ fn maker_link_all_makes_the_modules_in_needs_order_each_on_its_own_connection() 
 }
 
 #[test]
-fn maker_link_all_a_module_that_declines_stops_the_set() {
+fn organizer_link_all_a_module_that_declines_stops_the_set() {
     let refused = link_all(
         vec![
             boxed(false, "person", &[]),
@@ -208,7 +208,7 @@ fn maker_link_all_a_module_that_declines_stops_the_set() {
 }
 
 #[test]
-fn maker_link_all_a_set_without_order_links_nothing() {
+fn organizer_link_all_a_set_without_order_links_nothing() {
     let refused = link_all(
         vec![boxed(false, "one", &["two"]), boxed(false, "two", &["one"])],
         &folder,

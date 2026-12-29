@@ -1,4 +1,4 @@
-//! One row set, two transports: the same module handler (made by the same maker) is judged by the host's handshake over the in-process
+//! One row set, two transports: the same module handler (made by the same organizer) is judged by the host's handshake over the in-process
 //! pair and over a real listening socket; the answers must be the same. Linked and separate differ only in the transport.
 
 #![cfg(unix)]
@@ -35,13 +35,13 @@ fn over_the_pair(level: u32) -> Result<u32, EnsureError> {
     said
 }
 
-/// The handshake over a listening socket in a private folder: the same maker, the same handler, the accept and serve of a separate module.
+/// The handshake over a listening socket in a private folder: the same organizer, the same handler, the accept and serve of a separate module.
 fn over_a_socket(level: u32) -> Result<u32, EnsureError> {
     let dir = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("a folder in the target");
     let path = dir.path().join("module.sock");
     let listener = UnixListener::bind(&path).expect("the socket binds");
-    let maker = module("tasks", &[], level);
-    let handler = maker.make(&start()).expect("the maker makes");
+    let organizer = module("tasks", &[], level);
+    let handler = organizer.make(&start()).expect("the organizer makes");
     let served = std::thread::spawn(move || {
         let (stream, _) = listener.accept().expect("the host accepts");
         let mut link = fs_core_os::local_link(stream);
@@ -56,13 +56,13 @@ fn over_a_socket(level: u32) -> Result<u32, EnsureError> {
 }
 
 #[test]
-fn maker_transports_right_level_is_accepted_the_same_over_both() {
+fn organizer_transports_right_level_is_accepted_the_same_over_both() {
     assert_eq!(over_the_pair(1), over_a_socket(1));
     assert_eq!(over_a_socket(1).unwrap(), 1);
 }
 
 #[test]
-fn maker_transports_too_old_is_refused_the_same_over_both() {
+fn organizer_transports_too_old_is_refused_the_same_over_both() {
     assert_eq!(over_the_pair(0), over_a_socket(0));
     assert_eq!(
         over_a_socket(0).err(),
@@ -74,7 +74,7 @@ fn maker_transports_too_old_is_refused_the_same_over_both() {
 }
 
 #[test]
-fn maker_transports_too_new_is_refused_the_same_over_both() {
+fn organizer_transports_too_new_is_refused_the_same_over_both() {
     assert_eq!(over_the_pair(2), over_a_socket(2));
     assert_eq!(
         over_a_socket(2).err(),
@@ -113,7 +113,7 @@ fn callers_over_a_socket() -> (Result<Vec<u8>, CallError>, Result<Vec<u8>, CallE
     let listener = UnixListener::bind(&path).expect("the socket binds");
     let handler = module("tasks", &[], 1)
         .make(&start())
-        .expect("the maker makes");
+        .expect("the organizer makes");
     let served = std::thread::spawn(move || {
         let (stream, _) = listener.accept().expect("the host accepts");
         let mut link = fs_core_os::local_link(stream);
@@ -127,14 +127,14 @@ fn callers_over_a_socket() -> (Result<Vec<u8>, CallError>, Result<Vec<u8>, CallE
 }
 
 #[test]
-fn maker_transports_a_call_without_a_stamp_is_refused_the_same_over_both() {
+fn organizer_transports_a_call_without_a_stamp_is_refused_the_same_over_both() {
     let (pair, socket) = (callers_over_the_pair().0, callers_over_a_socket().0);
     assert!(matches!(pair, Err(CallError::Refused)));
     assert!(matches!(socket, Err(CallError::Refused)));
 }
 
 #[test]
-fn maker_transports_the_stamp_of_another_connection_is_refused_the_same_over_both() {
+fn organizer_transports_the_stamp_of_another_connection_is_refused_the_same_over_both() {
     let (pair, socket) = (callers_over_the_pair().1, callers_over_a_socket().1);
     assert!(matches!(pair, Err(CallError::Refused)));
     assert!(matches!(socket, Err(CallError::Refused)));

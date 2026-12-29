@@ -1,0 +1,74 @@
+//! All the linked modules of a program: checked, ordered, made one after the other.
+//!
+//! Pattern: Composition Root over the registry of makers - [`Makers::order`] gives the making order, [`link`] makes each module and
+//! serves it over its own in-process pair; a module that cannot be made stops the set (nothing half-linked is returned).
+
+use std::path::PathBuf;
+
+use fs_core_connector::{Audit, Checker};
+use fs_core_value::ModuleName;
+
+use crate::maker::{Maker, MakerError, Makers};
+use crate::maker_link::{LinkRefused, Linked, Serves, Start, link};
+
+impl<V> Maker for Box<dyn Serves<V>> {
+    fn key(&self) -> &ModuleName {
+        (**self).key()
+    }
+
+    fn needs(&self) -> &[ModuleName] {
+        (**self).needs()
+    }
+}
+
+/// Why the set of linked modules could not be made.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum LinkAllRefused {
+    /// The makers have no order (duplicate, unknown need or cycle).
+    Order(MakerError),
+    /// This module could not be linked; the modules made before it are dropped (their threads end).
+    Module {
+        /// The module that failed.
+        name: ModuleName,
+        /// Why.
+        why: LinkRefused,
+    },
+}
+
+/// Link every module of `makers`, each after the modules it needs. `folder` gives the private folder of a module; `checker` and `audit`
+/// make one checker and one audit for each module (every connection is checked by the host like a socket's).
+///
+/// # Errors
+/// [`LinkAllRefused`]; nothing is returned half-made.
+pub fn link_all<V: 'static, C>(
+    makers: Vec<Box<dyn Serves<V>>>,
+    folder: &dyn Fn(&ModuleName) -> PathBuf,
+    checker: &dyn Fn() -> C,
+    audit: &dyn Fn() -> Box<dyn Audit + Send>,
+) -> Result<Vec<(ModuleName, Linked)>, LinkAllRefused>
+where
+    C: Checker<Verified = V> + Send + 'static,
+{
+    let ordered = Makers::order(makers).map_err(LinkAllRefused::Order)?;
+    let mut made = Vec::with_capacity(ordered.in_order().len());
+    for maker in ordered.in_order() {
+        let name = maker.key().clone();
+        let start = Start {
+            folder: folder(&name),
+            name: name.clone(),
+        };
+        match link(&**maker, &start, checker(), audit()) {
+            Ok(linked) => made.push((name, linked)),
+            Err(why) => {
+                // Nothing half-made stays: end the loop of every module made before and wait for its thread.
+                for (_, one) in made {
+                    drop(one.link);
+                    let _ = one.served.join();
+                }
+                return Err(LinkAllRefused::Module { name, why });
+            }
+        }
+    }
+    Ok(made)
+}

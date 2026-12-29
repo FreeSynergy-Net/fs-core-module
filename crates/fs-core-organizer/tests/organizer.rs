@@ -25,7 +25,11 @@ impl Organizer for Fake {
 }
 
 fn keys(organizers: &Organizers<Fake>) -> Vec<&str> {
-    organizers.in_order().iter().map(|m| m.key().as_str()).collect()
+    organizers
+        .in_order()
+        .iter()
+        .map(|m| m.key().as_str())
+        .collect()
 }
 
 #[test]
@@ -82,7 +86,9 @@ fn organizer_cycle_is_refused() {
 
 #[test]
 fn organizer_a_module_needing_itself_is_a_cycle() {
-    let err = Organizers::order(vec![fake("one", &["one"])]).err().unwrap();
+    let err = Organizers::order(vec![fake("one", &["one"])])
+        .err()
+        .unwrap();
     assert_eq!(err, OrganizerError::Cycle(name("one")));
 }
 

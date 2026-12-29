@@ -122,7 +122,9 @@ fn on_a_cycle<M: Organizer>(organizers: &[M], made: &[usize]) -> ModuleName {
             .position(|m| m.key() == name)
             .filter(|at| !made.contains(at))
     };
-    let mut at = (0..organizers.len()).find(|n| !made.contains(n)).unwrap_or(0);
+    let mut at = (0..organizers.len())
+        .find(|n| !made.contains(n))
+        .unwrap_or(0);
     let mut path: Vec<usize> = Vec::new();
     loop {
         if path.contains(&at) {

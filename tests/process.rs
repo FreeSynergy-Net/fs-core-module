@@ -17,7 +17,7 @@ fn script(dir: &std::path::Path) -> std::path::PathBuf {
     let program = dir.join("service");
     std::fs::write(
         &program,
-        "#!/bin/sh\n/usr/bin/env > \"$2.env\"\necho \"$1\" > \"$2.arg\"\n",
+        "#!/bin/sh\n/usr/bin/env > \"$2.env\"\necho \"$1\" > \"$2.arg\"\necho \"$2\" > \"$2.path\"\n",
     )
     .unwrap();
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -55,9 +55,13 @@ fn p1_the_service_gets_only_the_named_environment() {
         &|| true,
     )
     .unwrap();
-    let env = wait_for(&dir.path().join("tasks.sock.env"));
-    let arg = wait_for(&dir.path().join("tasks.sock.arg"));
+    let env = wait_for(&dir.path().join("tasks.env"));
+    let arg = wait_for(&dir.path().join("tasks.arg"));
     assert_eq!(arg.trim(), "--socket");
+    // the service listens at exactly the name it is given: the file name of the module, no `.sock` suffix
+    let path = wait_for(&dir.path().join("tasks.path"));
+    assert_eq!(path.trim(), socket.to_str().unwrap());
+    assert!(!path.contains(".sock"), "{path}");
     let names: Vec<&str> = env.lines().filter_map(|l| l.split('=').next()).collect();
     assert!(!names.contains(&"PATH"), "PATH was passed: {names:?}");
     assert!(

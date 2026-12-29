@@ -143,8 +143,8 @@ impl ModuleHost {
                 .service
                 .clone()
         };
-        // nobody listens: a socket file that is left over from a service that ended is removed, then the service makes its own
-        let _ = std::fs::remove_file(socket);
+        // nobody listens: the service makes its own socket; a left-over file is the family's listen to judge (it takes the lock first and
+        // removes a stale one only when nobody answers), never removed here by path
         let spec = StartSpec {
             module: name.clone(),
             program,

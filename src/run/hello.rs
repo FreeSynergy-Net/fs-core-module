@@ -168,8 +168,13 @@ pub(super) fn hello(
         }));
     }
     if let Some(call) = call {
-        // a bound that cannot be set leaves the bound of the hello: a silent module still ends a call at it
-        let _ = control.set_call_bound(Some(call));
+        // a bound that cannot be set leaves the bound of the hello: a silent module still ends a call at it; this is said once
+        if let Err(error) = control.set_call_bound(Some(call)) {
+            static SAID: std::sync::Once = std::sync::Once::new();
+            SAID.call_once(|| {
+                eprintln!("fs-core-module: the call bound could not be set, the bound of the hello stays: {error}");
+            });
+        }
     }
     Ok(Connected {
         client,

@@ -1,5 +1,7 @@
 //! Row: the contract is object safe, and a refusal is an answer.
 
+#![cfg(unix)]
+
 use fs_core_organizer::{LinkedHost, Organize, StartRefused};
 use fs_core_value::{CheckedName, ProgramName};
 

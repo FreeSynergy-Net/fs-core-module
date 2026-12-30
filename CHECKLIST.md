@@ -25,3 +25,6 @@
 
 - [ ] Organizer: the rows of the real door (`organizer_door.rs`: the real minter and the real client check the stamp of a made module, in process and over a socket) were taken out of the crate with the retired door crates (`fs-core-door-client`, `fs-core-door-service`); they come back against the door of its own repository when that is indexed.
 - [ ] Organizer: the run-layer base is the node/link layer (`Connected`, `Wire`, `handshake(Link, ..)`); the rows over a real socket use the Unix family as a dev-dependency by rev until it is released.
+
+- [ ] Organizer on Windows (proof step 1): the crate is `#![cfg(unix)]` today, so on Windows it compiles empty and a green windows job proves nothing for it. Step: carry the in-process link and the socket rows over the `fs-core-os` `Link` (a named pipe on Windows, the Windows family of `fs-os-windows` as dev-dependency) and drop the cfg; the module host's run layer has the same gate and moves in the same step. Owner: C9 for the organizer crate, C1 for the pipe link and the Windows family; rows on a pipe pair next to the socket-pair rows.
+- [ ] Organizer, no second copy: the maker line in the starter (`fs-core-starter`) is deleted in the SAME wave as the first land of this crate (the starter reaches the organizer through its port); until then both exist only as proof, never both released.

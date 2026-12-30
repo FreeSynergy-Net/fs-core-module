@@ -165,3 +165,25 @@ fn f7_a_refused_folder_makes_nothing() {
     );
     assert_eq!(made.load(Ordering::SeqCst), 0);
 }
+
+/// F-8: the node's refusals map to their own words: another owner is `other-owner`, an open mode is `too-open`, a part the family does
+/// not have (or any word not known) is `unlookable`, never a pass. The node's parts are sealed, so the mapping is read directly.
+#[test]
+fn f8_the_refusals_of_the_node_have_their_own_words() {
+    use fs_core_os::{AwayReason, Refusal, RefusedReason};
+    let word = |refusal| FolderRefused::of_refusal(refusal).word();
+    assert_eq!(
+        word(Refusal::Refused(RefusedReason::NotOwner)),
+        "other-owner"
+    );
+    assert_eq!(
+        word(Refusal::Refused(RefusedReason::NotPrivate)),
+        "too-open"
+    );
+    assert_eq!(
+        word(Refusal::Refused(RefusedReason::WritableByOthers)),
+        "too-open"
+    );
+    assert_eq!(word(Refusal::Refused(RefusedReason::Gone)), "missing");
+    assert_eq!(word(Refusal::Away(AwayReason::NotAnswered)), "unlookable");
+}

@@ -30,6 +30,22 @@ pub enum FolderRefused {
 }
 
 impl FolderRefused {
+    /// The cause of a refusal of the node's private-folder part. The node's parts are sealed, so the rows of the other-owner and the
+    /// unlookable cause go through this mapping. Anything the node says that is not a clear refusal is `Unlookable`, never a yes.
+    #[must_use]
+    pub const fn of_refusal(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::Refused(reason) => match reason {
+                RefusedReason::Gone => Self::Missing,
+                RefusedReason::WrongKind | RefusedReason::SymbolicLink => Self::NotAFolder,
+                RefusedReason::NotOwner => Self::OtherOwner,
+                RefusedReason::NotPrivate | RefusedReason::WritableByOthers => Self::TooOpen,
+                _ => Self::Unlookable,
+            },
+            _ => Self::Unlookable,
+        }
+    }
+
     /// The stable word of the cause.
     #[must_use]
     pub const fn word(self) -> &'static str {
@@ -83,16 +99,7 @@ impl FolderRule<'_> {
         }
         match self.node.private_folder().open_private(folder) {
             Ok(_handle) => Ok(()),
-            Err(Refusal::Refused(reason)) => Err(match reason {
-                RefusedReason::Gone => FolderRefused::Missing,
-                RefusedReason::WrongKind | RefusedReason::SymbolicLink => FolderRefused::NotAFolder,
-                RefusedReason::NotOwner => FolderRefused::OtherOwner,
-                RefusedReason::NotPrivate | RefusedReason::WritableByOthers => {
-                    FolderRefused::TooOpen
-                }
-                _ => FolderRefused::Unlookable,
-            }),
-            Err(_) => Err(FolderRefused::Unlookable),
+            Err(refusal) => Err(FolderRefused::of_refusal(refusal)),
         }
     }
 }

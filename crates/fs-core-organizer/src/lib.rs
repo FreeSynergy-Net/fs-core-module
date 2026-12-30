@@ -15,11 +15,13 @@
 pub mod organize;
 pub mod organizer;
 pub mod organizer_all;
+pub mod organizer_folder;
 pub mod organizer_host;
 pub mod organizer_link;
 
 pub use organize::{Organize, StartRefused};
 pub use organizer::{Organizer, OrganizerError, Organizers};
 pub use organizer_all::{LinkAllRefused, link_all};
+pub use organizer_folder::{FolderRefused, FolderRule};
 pub use organizer_host::{HostRefused, LinkedHost};
 pub use organizer_link::{LinkRefused, Linked, OrganizeRefused, Serves, Start, link};

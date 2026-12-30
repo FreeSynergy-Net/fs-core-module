@@ -12,6 +12,7 @@ use fs_core_module::run::{Connected, EnsureError, Levels, Mint, Wire, handshake}
 use fs_core_value::{CheckedName, ModuleName};
 
 use crate::organizer_all::{LinkAllRefused, link_all};
+use crate::organizer_folder::FolderRule;
 use crate::organizer_link::Serves;
 
 /// Why the linked modules could not be started.
@@ -54,6 +55,7 @@ impl LinkedHost {
     pub fn start<V: 'static, C>(
         organizers: Vec<Box<dyn Serves<V>>>,
         folder: &dyn Fn(&ModuleName) -> PathBuf,
+        rule: &FolderRule<'_>,
         checker: &dyn Fn() -> C,
         audit: &dyn Fn() -> Box<dyn Audit + Send>,
         mint: &dyn Mint,
@@ -62,7 +64,8 @@ impl LinkedHost {
     where
         C: Checker<Verified = V> + Send + 'static,
     {
-        let linked = link_all(organizers, folder, checker, audit).map_err(HostRefused::Link)?;
+        let linked =
+            link_all(organizers, folder, rule, checker, audit).map_err(HostRefused::Link)?;
         let mut held: Vec<Held> = Vec::with_capacity(linked.len());
         let mut rest = linked.into_iter();
         while let Some((name, one)) = rest.next() {

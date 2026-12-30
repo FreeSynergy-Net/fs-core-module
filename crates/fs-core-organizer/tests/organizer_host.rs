@@ -5,25 +5,25 @@
 
 mod linked_fakes;
 
-use std::path::PathBuf;
-
 use fs_core_module::run::{EnsureError, Levels};
-use fs_core_organizer::{HostRefused, LinkedHost, Serves};
+use fs_core_organizer::{FolderRule, HostRefused, LinkedHost, Serves};
 use fs_core_value::CheckedName as _;
-use linked_fakes::{Quiet, Rule, Stamper, module, name};
-
-fn folder(name: &fs_core_value::ModuleName) -> PathBuf {
-    PathBuf::from(format!("{name}-folder"))
-}
+use linked_fakes::{Quiet, Rule, Stamper, data_root, module, module_folder, name};
 
 fn boxed(key: &str, needs: &[&str], level: u32) -> Box<dyn Serves<()>> {
     Box::new(module(key, needs, level))
 }
 
 fn start(organizers: Vec<Box<dyn Serves<()>>>) -> Result<LinkedHost, HostRefused> {
+    let root = data_root();
+    let rule = FolderRule {
+        node: fs_os_unix_peer::this_node(),
+        data_root: root.path(),
+    };
     LinkedHost::start(
         organizers,
-        &folder,
+        &|name| module_folder(root.path(), name),
+        &rule,
         &|| Rule,
         &|| Box::new(Quiet),
         &Stamper,

@@ -93,3 +93,21 @@ impl<V: 'static> Serves<V> for Levelled {
         Ok(Box::new(Hello(self.level)))
     }
 }
+
+#[allow(dead_code)]
+/// A fresh data root below the target folder of the rows (never `/tmp`).
+pub fn data_root() -> tempfile::TempDir {
+    tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("a data root")
+}
+
+#[allow(dead_code)]
+/// The private folder (mode 0700) of a module below `root`, made when it is missing.
+pub fn module_folder(root: &std::path::Path, name: &ModuleName) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt as _;
+    let folder = root.join(name.as_str());
+    if !folder.exists() {
+        std::fs::create_dir(&folder).expect("a module folder");
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+    }
+    folder
+}

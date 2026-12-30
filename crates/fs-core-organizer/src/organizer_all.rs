@@ -9,6 +9,7 @@ use fs_connection_local::{Audit, Checker};
 use fs_core_value::ModuleName;
 
 use crate::organizer::{Organizer, OrganizerError, Organizers};
+use crate::organizer_folder::{FolderRefused, FolderRule};
 use crate::organizer_link::{LinkRefused, Linked, Serves, Start, link};
 
 impl<V> Organizer for Box<dyn Serves<V>> {
@@ -34,9 +35,16 @@ pub enum LinkAllRefused {
         /// Why.
         why: LinkRefused,
     },
+    /// The folder of this module is not a folder a module may get; nothing of it was made.
+    Folder {
+        /// The module whose folder was refused.
+        name: ModuleName,
+        /// Why.
+        why: FolderRefused,
+    },
 }
 
-/// Link every module of `organizers`, each after the modules it needs. `folder` gives the private folder of a module; `checker` and `audit`
+/// Link every module of `organizers`, each after the modules it needs. `folder` gives the private folder of a module and `rule` checks it BEFORE the module is made; `checker` and `audit`
 /// make one checker and one audit for each module (every connection is checked by the host like a socket's).
 ///
 /// # Errors
@@ -44,6 +52,7 @@ pub enum LinkAllRefused {
 pub fn link_all<V: 'static, C>(
     organizers: Vec<Box<dyn Serves<V>>>,
     folder: &dyn Fn(&ModuleName) -> PathBuf,
+    rule: &FolderRule<'_>,
     checker: &dyn Fn() -> C,
     audit: &dyn Fn() -> Box<dyn Audit + Send>,
 ) -> Result<Vec<(ModuleName, Linked)>, LinkAllRefused>
@@ -51,13 +60,20 @@ where
     C: Checker<Verified = V> + Send + 'static,
 {
     let ordered = Organizers::order(organizers).map_err(LinkAllRefused::Order)?;
-    let mut made = Vec::with_capacity(ordered.in_order().len());
+    let mut made: Vec<(ModuleName, Linked)> = Vec::with_capacity(ordered.in_order().len());
     for organizer in ordered.in_order() {
         let name = organizer.key().clone();
         let start = Start {
             folder: folder(&name),
             name: name.clone(),
         };
+        if let Err(why) = rule.check(&start.folder) {
+            for (_, one) in made {
+                drop(one.link);
+                let _ = one.served.join();
+            }
+            return Err(LinkAllRefused::Folder { name, why });
+        }
         match link(&**organizer, &start, checker(), audit()) {
             Ok(linked) => made.push((name, linked)),
             Err(why) => {

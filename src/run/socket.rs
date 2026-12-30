@@ -39,7 +39,10 @@ impl SocketDir {
         if create && !path.exists() {
             let _ = std::fs::DirBuilder::new().mode(0o700).create(&path);
         }
-        match node.private_folder().open_private(&path) {
+        match node
+            .private_folder()
+            .open_private(&path, &fs_core_os::FolderOwner::ThisUser)
+        {
             Ok(handle) => Ok(Some(Self { handle, path })),
             // The folder is not there (`Gone`): nothing is running; any other refusal is an error.
             Err(fs_core_os::Refusal::Refused(fs_core_os::RefusedReason::Gone)) if !create => {

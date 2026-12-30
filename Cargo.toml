@@ -19,7 +19,7 @@ fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
 # The local connection: the client that carries a call, the frames, the hello of a connection.
 fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
 # The OS family: the node (link, peer, process image, private folder) the composition root passes in.
-fs-core-os = { version = "0.1.0", registry = "freesynergy" }
+fs-core-os = { version = "0.2.0", registry = "freesynergy" }
 # The pure values: `ModuleName` and its checked-name rule.
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 # The registry pattern the installed list is built on: revision, entry log, write rule, live view.

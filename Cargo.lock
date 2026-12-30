@@ -98,8 +98,9 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 [[package]]
 name = "fs-connection-local"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-connection-local?rev=7571ad77c88826c0a5ba552982e0ce692af33b61#7571ad77c88826c0a5ba552982e0ce692af33b61"
+source = "git+https://github.com/FreeSynergy-Net/fs-connection-local?rev=15966dd2410a45fa20a5f5dde6ea743c28981d6c#15966dd2410a45fa20a5f5dde6ea743c28981d6c"
 dependencies = [
+ "capnp",
  "fs-connection-local-contract",
  "fs-core-os",
  "fs-os-unix-peer",
@@ -108,7 +109,7 @@ dependencies = [
 [[package]]
 name = "fs-connection-local-contract"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-connection-local?rev=7571ad77c88826c0a5ba552982e0ce692af33b61#7571ad77c88826c0a5ba552982e0ce692af33b61"
+source = "git+https://github.com/FreeSynergy-Net/fs-connection-local?rev=15966dd2410a45fa20a5f5dde6ea743c28981d6c#15966dd2410a45fa20a5f5dde6ea743c28981d6c"
 dependencies = [
  "capnp",
  "fs-core-command",
@@ -192,8 +193,8 @@ dependencies = [
 
 [[package]]
 name = "fs-core-os"
-version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-core-os?rev=4ea0548e8d7d6ea356ba231490d645f88ec38ad3#4ea0548e8d7d6ea356ba231490d645f88ec38ad3"
+version = "0.2.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-os?rev=d9f600261cde74c52e7e8359bd75d9170fa6e868#d9f600261cde74c52e7e8359bd75d9170fa6e868"
 dependencies = [
  "fs-core-time",
  "fs-core-value",
@@ -240,7 +241,7 @@ dependencies = [
 [[package]]
 name = "fs-os-unix-peer"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-os-unix?rev=9e2c929ac7d920cbb70672993802e103cc4b93dc#9e2c929ac7d920cbb70672993802e103cc4b93dc"
+source = "git+https://github.com/FreeSynergy-Net/fs-os-unix?rev=55942be1e73cd1a5e95c229ac7308224aa16c3eb#55942be1e73cd1a5e95c229ac7308224aa16c3eb"
 dependencies = [
  "fs-core-os",
  "fs-core-time",

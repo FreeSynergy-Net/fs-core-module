@@ -118,7 +118,11 @@ impl FolderRule<'_> {
                 Err(_) => return Err(FolderRefused::Unlookable),
             }
         }
-        match self.node.private_folder().open_private(folder) {
+        match self
+            .node
+            .private_folder()
+            .open_private(folder, &fs_core_os::FolderOwner::ThisUser)
+        {
             Ok(_handle) => Ok(()),
             Err(refusal) => Err(FolderRefused::of_refusal(refusal)),
         }

@@ -15,7 +15,7 @@ fs-core-module = { path = "../..", version = "0.1.0", registry = "freesynergy" }
 # The connection: the client, the frames, the in-process link.
 fs-connection-local = { version = "0.1.0", registry = "freesynergy" }
 # The OS facts: the link of a socket.
-fs-core-os = { version = "0.1.0", registry = "freesynergy" }
+fs-core-os = { version = "0.2.0", registry = "freesynergy" }
 # The checked module names.
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 

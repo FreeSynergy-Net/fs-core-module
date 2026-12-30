@@ -7,7 +7,7 @@
 
 use std::path::{Component, Path};
 
-use fs_core_os::{OsNode, Refusal, RefusedReason};
+use fs_core_os::{OsNode, PathFloor, PathTarget, Refusal, RefusedReason};
 
 /// Why the folder of a module was refused. Each cause has one stable word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,8 @@ pub enum FolderRefused {
     Missing,
     /// It is no folder (a file), or a link is on the way (a link is never followed).
     NotAFolder,
+    /// The data root itself is not a trusted path of the node: a link, a foreign owner or a way others can write is met above or at it.
+    DataRootUntrusted,
     /// It belongs to another user than the one the node names.
     OtherOwner,
     /// Its mode is not 0700.
@@ -30,6 +32,16 @@ pub enum FolderRefused {
 }
 
 impl FolderRefused {
+    /// The cause of a refusal of the node's trusted-path rule on the data root: a refusal is `DataRootUntrusted`, an answer that is no
+    /// clear refusal (the family has no such rule) is `Unlookable`, never a yes.
+    #[must_use]
+    pub const fn of_trusted_path(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::Refused(_) => Self::DataRootUntrusted,
+            _ => Self::Unlookable,
+        }
+    }
+
     /// The cause of a refusal of the node's private-folder part. The node's parts are sealed, so the rows of the other-owner and the
     /// unlookable cause go through this mapping. Anything the node says that is not a clear refusal is `Unlookable`, never a yes.
     #[must_use]
@@ -54,6 +66,7 @@ impl FolderRefused {
             Self::OutsideRoot => "outside-root",
             Self::Missing => "missing",
             Self::NotAFolder => "not-a-folder",
+            Self::DataRootUntrusted => "data-root-untrusted",
             Self::OtherOwner => "other-owner",
             Self::TooOpen => "too-open",
             Self::Unlookable => "unlookable",
@@ -84,6 +97,14 @@ impl FolderRule<'_> {
         if below.as_os_str().is_empty() {
             // the root itself is not a module's folder
             return Err(FolderRefused::OutsideRoot);
+        }
+        // the data root is a trusted path of the node (no link, no foreign owner, no way others can write) before anything below it counts
+        if let Err(refusal) =
+            self.node
+                .trusted_path()
+                .judge(self.data_root, &PathFloor::Person, PathTarget::Folder)
+        {
+            return Err(FolderRefused::of_trusted_path(refusal));
         }
         let mut walked = self.data_root.to_path_buf();
         for part in below.components() {

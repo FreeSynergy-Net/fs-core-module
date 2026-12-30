@@ -187,3 +187,30 @@ fn f8_the_refusals_of_the_node_have_their_own_words() {
     assert_eq!(word(Refusal::Refused(RefusedReason::Gone)), "missing");
     assert_eq!(word(Refusal::Away(AwayReason::NotAnswered)), "unlookable");
 }
+
+/// F-9: the data root must be a trusted path of the node: a link as the data root is refused before anything below it counts, and the
+/// refusals of the trusted-path rule have their own word (an answer that is no clear refusal is `unlookable`).
+#[test]
+fn f9_the_data_root_must_be_a_trusted_path() {
+    use fs_core_os::{AwayReason, Refusal, RefusedReason};
+    let root = data_root();
+    let real = root.path().join("real");
+    std::fs::create_dir(&real).expect("real root");
+    mode(&real, 0o700);
+    let link = root.path().join("link");
+    std::os::unix::fs::symlink(&real, &link).expect("link");
+    let inside = real.join("tasks");
+    std::fs::create_dir(&inside).expect("folder");
+    mode(&inside, 0o700);
+    assert_eq!(rule(&real).check(&inside), Ok(()));
+    assert_eq!(
+        rule(&link).check(&link.join("tasks")),
+        Err(FolderRefused::DataRootUntrusted)
+    );
+    let word = |refusal| FolderRefused::of_trusted_path(refusal).word();
+    assert_eq!(
+        word(Refusal::Refused(RefusedReason::WritableByOthers)),
+        "data-root-untrusted"
+    );
+    assert_eq!(word(Refusal::Away(AwayReason::NotAnswered)), "unlookable");
+}

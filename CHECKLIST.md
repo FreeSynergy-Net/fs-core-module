@@ -31,5 +31,4 @@
 
 - [ ] Organizer folder check K1: the parts below the data root are checked for links only. Also check owner and "not writable by others" of each part, or walk by handle (`openat`). Stays a card: today the folder is root/<module> with nothing to swap.
 - [ ] Organizer folder check K2 (MUST before the first real program starts through the organizer): `make` gets the path again after the checked handle is dropped; hand the checked handle over to `make`.
-- [ ] Organizer folder check K4 (MUST before the first real program starts through the organizer): the host runs the node's trusted path rule on `data_root` (a link above the data root is that rule's job).
 - [ ] Organizer folder check K5 (MUST before the first real program starts through the organizer): the rule compares the node's user, but with one OS user per service the folder belongs to the module's user; the rule needs the expected owner per module, the mapping row of the other-owner cause (F-8) already stands.

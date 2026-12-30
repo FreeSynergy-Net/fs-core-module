@@ -26,7 +26,7 @@ fn a_trait_object_starts_a_known_program_and_refuses_an_unknown_one_as_an_answer
     let host = organizer
         .start(&name("calendars"))
         .expect("a known program starts");
-    assert!(host.names().is_empty());
+    assert_eq!(host.names(), Vec::<&str>::new());
     assert!(matches!(
         organizer.start(&name("notes")),
         Err(StartRefused::UnknownProgram)

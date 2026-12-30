@@ -48,7 +48,8 @@ fn over_a_socket(level: u32) -> Result<u32, EnsureError> {
         let accepted = accept(&link).expect("the peer is measured");
         serve(&mut link, &accepted, &Rule, &*handler, &Quiet)
     });
-    let client = fs_os_unix_peer::local_link(UnixStream::connect(&path).expect("the client connects"));
+    let client =
+        fs_os_unix_peer::local_link(UnixStream::connect(&path).expect("the client connects"));
     let said = handshake(client, &name("tasks"), &Stamper, Levels::default())
         .map(|connected| connected.level);
     let _ = served.join();
@@ -120,7 +121,8 @@ fn callers_over_a_socket() -> (Result<Vec<u8>, CallError>, Result<Vec<u8>, CallE
         let accepted = accept(&link).expect("the peer is measured");
         serve(&mut link, &accepted, &Rule, &*handler, &Quiet)
     });
-    let client = fs_os_unix_peer::local_link(UnixStream::connect(&path).expect("the client connects"));
+    let client =
+        fs_os_unix_peer::local_link(UnixStream::connect(&path).expect("the client connects"));
     let result = callers(Client::connect(client).expect("the hello is read"));
     let _ = served.join();
     result

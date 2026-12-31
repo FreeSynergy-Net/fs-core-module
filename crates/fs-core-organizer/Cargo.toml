@@ -25,7 +25,7 @@ fs-connection-local-contract = { version = "0.1.0", registry = "freesynergy" }
 # The scratch folders.
 tempfile = "3"
 # The Unix family for the real-socket rows.
-fs-os-unix-peer = { version = "0.1.0", registry = "freesynergy" }
+fs-os-unix-peer = { version = "0.2.0", registry = "freesynergy" }
 
 [lints.rust]
 missing_docs = "deny"

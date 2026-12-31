@@ -642,22 +642,22 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 [[patch.unused]]
 name = "fs-compositor"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
 
 [[patch.unused]]
 name = "fs-compositor-contract"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
 
 [[patch.unused]]
 name = "fs-compositor-kit"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
 
 [[patch.unused]]
 name = "fs-compositor-sources"
 version = "0.1.0"
-source = "git+https://github.com/FreeSynergy-Net/fs-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
+source = "git+https://github.com/FreeSynergy-Net/fs-core-compositor?rev=ae00b6702f4ed2acd73b1fdbed3387629757d3b1#ae00b6702f4ed2acd73b1fdbed3387629757d3b1"
 
 [[patch.unused]]
 name = "fs-core-component"
